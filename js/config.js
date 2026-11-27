@@ -507,6 +507,8 @@ export const ENEMY_CFG = {
 
 // E4 大级名前缀（死亡 toast/HUD 名牌用；一般无前缀）
 export const TIER_PREFIX = { 1: '', 2: '疯狂·', 3: '辐射·' };
+// E6：大级名牌色（一般白 / 疯狂橙 / 辐射绿）
+export const TIER_COLOR = { 1: '#ffffff', 2: '#ffa726', 3: '#7fff7f' };
 
 // 变体最终数值：TIER 基准 × JOB 乘数（hp/dmg/xp 取整，speed 保留 2 位）
 export function enemyStats(tier, job = 'common') {

@@ -1,7 +1,7 @@
 // ============================================================
 // ui.js —— HUD / 背包 / 合成 / 技能树 / 提示 / 死亡界面
 // ============================================================
-import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK } from './config.js';
+import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX } from './config.js';
 import { EQUIP_SLOTS } from './player.js';
 import { STATION_RECIPES, FUEL } from './stations.js';
 
@@ -32,6 +32,7 @@ export class UI {
       panelHelp: $('panel-help'), helpContent: $('help-content'),
       lootFeed: $('loot-feed'),
       mobHud: $('mob-hud'), mobName: $('mob-hud-name'), mobFill: $('mob-hud-fill'), mobText: $('mob-hud-text'),
+      mobSkills: $('mob-hud-skills'), panelEncy: $('panel-ency'), encyGrid: $('ency-grid'),
       panelStation: $('panel-station'), stTitle: $('station-title'), stState: $('station-state'),
       stQueue: $('st-queue'), stFuel: $('st-fuel'), stOutputGrid: $('st-output-grid'),
       stRecipes: $('st-recipes'), stFireBtn: $('st-fire-btn'), stInv: $('station-inv'), stBurn: $('st-burn-fill'), stFuelInfo: $('st-fuel-info'),
@@ -421,16 +422,38 @@ export class UI {
   }
 
   // ---------------- 每帧刷新 ----------------
-  // 准星目标怪物血量 HUD（每帧调用，签名缓存避免重复写 DOM）
+  // 准星目标怪物血量 HUD（每帧调用，签名缓存避免重复写 DOM）；E6：职业 emoji 名牌 + 大级色 + 技能状态图标
   updateMobHud(t) {
-    const sig = t ? `${t.name}|${t.hp}|${t.maxHp}` : null;
+    const m = t?.mob;
+    // 技能图标：抱团💪 / 蓄力⚠️ / 举枪🔫 / 常驻减伤🛡（仅僵尸）
+    const sk = m && m.job !== undefined ? [
+      m.moraleOn ? '💪' : '', m.windupT > 0 ? '⚠️' : '', m.aimT > 0 ? '🔫' : '', m.armorPct > 0 ? '🛡' : '',
+    ].join('') : '';
+    const tier = m?.level ?? m?.tier ?? 1;
+    const sig = t ? `${t.name}|${t.hp}|${t.maxHp}|${sk}|${tier}` : null;
     if (sig === this.mobHudSig) return;
     this.mobHudSig = sig;
     if (!t) { this.el.mobHud.classList.add('hidden'); return; }
     this.el.mobHud.classList.remove('hidden');
     this.el.mobName.textContent = t.name;
+    this.el.mobName.style.color = TIER_COLOR[tier] ?? '#ffffff';   // 大级色：一般白/疯狂橙/辐射绿
     this.el.mobFill.style.width = `${(t.maxHp > 0 ? t.hp / t.maxHp : 0) * 100}%`;
     this.el.mobText.textContent = `${t.hp} / ${t.maxHp}`;
+    this.el.mobSkills.textContent = sk;
+  }
+
+  // E6：击杀图鉴（15 变体 = 3 大级 × 5 职业，签名缓存）
+  updateEncyPanel() {
+    const ency = this.game.stats.ency ?? {};
+    const rows = [];
+    for (const tier of [1, 2, 3]) {
+      rows.push(`<div class="ency-row">${TIER_PREFIX[tier] || '一般'}级</div>`);
+      for (const [job, J] of Object.entries(ENEMY_CFG.JOBS).filter(([j]) => j !== 'common')) {   // 15 变体不含 common
+        const n = ency[`${tier}_${job}`] ?? 0;
+        rows.push(`<div class="ency-cell${n ? '' : ' locked'}"><div class="ency-icon">${J.icon}</div><div>${J.name}</div><div class="ency-count">${n ? `×${n}` : '？'}</div></div>`);
+      }
+    }
+    this.el.encyGrid.innerHTML = rows.join('');
   }
 
   update(dt) {
@@ -438,8 +461,9 @@ export class UI {
     const p = g.player;
     this.updateTip();   // M9：物品功效悬停说明
 
-    // 容器面板开着 → 实时刷新（燃烧/进度/暂停状态）
+    // 容器面板开着 → 实时刷新（燃烧/进度/暂停状态）；图鉴面板开着 → 实时刷新（击杀计数）
     if (!this.el.panelStation.classList.contains('hidden')) this.updateStationPanel();
+    if (!this.el.panelEncy.classList.contains('hidden')) this.updateEncyPanel();
 
     // 制作进度条
     const job = g.crafting?.progress();
@@ -983,7 +1007,7 @@ export class UI {
 
   // ---------------- 面板开关 ----------------
   isAnyPanelOpen() {
-    return [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery]
+    return [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery, this.el.panelEncy]
       .some(el => !el.classList.contains('hidden'));
   }
 
@@ -991,7 +1015,7 @@ export class UI {
   togglePanel(el) {
     const willOpen = el.classList.contains('hidden');
     if (willOpen) {
-      [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery].forEach(p => {
+      [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery, this.el.panelEncy].forEach(p => {
         if (p !== el) p.classList.add('hidden');
       });
       this.stationPos = null;
@@ -1003,6 +1027,7 @@ export class UI {
       if (el === this.el.panelPack) { this.updateBackpackPanel(); this.updateEquipPanel(); }
       if (el === this.el.panelSkills) { this.buildSkills(); }
       if (el === this.el.panelMastery) { this._mSig = null; this.updateMasteryPanel(); }   // M3
+      if (el === this.el.panelEncy) this.updateEncyPanel();   // E6：打开时刷新图鉴
     } else {
       el.classList.add('hidden');
       this.pendingPlugin = null;
@@ -1011,7 +1036,7 @@ export class UI {
   }
 
   closeAllPanels() {
-    [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery].forEach(el => el.classList.add('hidden'));
+    [this.el.panelInv, this.el.panelPack, this.el.panelSkills, this.el.panelHelp, this.el.panelStation, this.el.panelMastery, this.el.panelEncy].forEach(el => el.classList.add('hidden'));
     this.stationPos = null;
     this.el.hotbar.style.display = '';   // 关面板恢复快捷栏
   }

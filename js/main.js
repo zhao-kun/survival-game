@@ -113,6 +113,7 @@ class Game {
     this.input.on('KeyK', () => toggleAndRelock(ui.el.panelSkills));
     this.input.on('KeyJ', () => toggleAndRelock(ui.el.panelMastery));   // M3：熟练度面板
     this.input.on('KeyH', () => toggleAndRelock(ui.el.panelHelp));
+    this.input.on('KeyN', () => toggleAndRelock(ui.el.panelEncy));   // E6：击杀图鉴
     this.input.on('KeyV', () => { if (this.state === 'playing') this.player.toggleCamera(); });
     this.input.on('KeyM', () => {
       const m = this.sfx.toggle();

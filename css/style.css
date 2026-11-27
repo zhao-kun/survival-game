@@ -100,6 +100,16 @@ body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif
 #mob-hud-bar { width: 180px; height: 10px; background: rgba(0,0,0,.55); border: 1px solid #777; border-radius: 5px; overflow: hidden; }
 #mob-hud-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff6a5e, #ff3b30); transition: width .12s; }
 #mob-hud-text { font-size: 11px; color: #ddd; margin-top: 2px; text-shadow: 0 1px 2px #000; }
+#mob-hud-skills { font-size: 13px; margin-top: 2px; letter-spacing: 2px; text-shadow: 0 1px 2px #000; }   /* E6：技能状态图标 💪⚠️🔫🛡 */
+
+/* E6：击杀图鉴（15 变体 = 3 大级 × 5 职业） */
+#ency-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+.ency-row { grid-column: 1 / -1; font-size: 12px; color: #9ab; border-bottom: 1px solid #3a3f46; padding-bottom: 3px; }
+.ency-cell { background: rgba(255,255,255,.05); border: 1px solid #3a3f46; border-radius: 6px; padding: 8px 6px;
+             text-align: center; font-size: 12px; color: #eee; min-width: 76px; }
+.ency-cell .ency-icon { font-size: 20px; }
+.ency-cell .ency-count { font-size: 14px; font-weight: bold; color: #7fff7f; }
+.ency-cell.locked { opacity: .38; filter: grayscale(1); }
 
 /* ================= 面板 ================= */
 .panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(18,20,24,.94);

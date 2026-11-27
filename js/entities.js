@@ -367,6 +367,11 @@ export class Zombie {
     g.stats.kills++;
     // E4：死亡 toast 带大级前缀与职业名（「击杀 疯狂·伐木工 +58 XP」）
     g.ui.toast(`击杀 ${TIER_PREFIX[this.level] ?? ''}${this.cfg.name} +${this.cfg.xp} XP`, '#ffd54a');
+    // E6：击杀图鉴（15 变体计数，首次击杀 toast「图鉴解锁」；精英计入同职业格）
+    const ency = g.stats.ency ?? (g.stats.ency = {});
+    const ekey = `${this.level}_${this.job}`;
+    if (!ency[ekey]) g.ui.toast(`📖 图鉴解锁：${TIER_PREFIX[this.level] ?? ''}${this.cfg.name}`, '#7fff7f');
+    ency[ekey] = (ency[ekey] ?? 0) + 1;
     dropBook(g, this.pos, 0.07);   // M3：僵尸 7% 掉技能书
     // 掉落判定：通用表
     const dropMul = (g.player.mods ?? g.skills.mods).dropMul;
