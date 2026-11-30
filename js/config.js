@@ -386,7 +386,7 @@ export const ZOMBIE_CFG = {
   LEVELS: [
     { hp: 40,  damage: 8,  speed: 2.2, scale: 1.00, detect: 14, xp: 25 },
     { hp: 70,  damage: 12, speed: 2.6, scale: 1.08, detect: 16, xp: 45 },
-    { hp: 110, damage: 18, speed: 3.0, scale: 1.18, detect: 18, xp: 70 },
+    { hp: 150, damage: 18, speed: 3.0, scale: 1.18, detect: 18, xp: 70 },   // E7 TTK 校准：钢刀 L6(dmg42) vs 辐射伐木工 202≈5刀、vs 辐射特种兵 195/25%≈7刀
   ],
   MIN_DIST: 18, MAX_DIST: 32,
   // —— 新手保护与难度曲线 ——
