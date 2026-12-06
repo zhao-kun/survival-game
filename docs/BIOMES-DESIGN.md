@@ -151,7 +151,7 @@ spawnZombie(level = null, job = null, biome = null) {
 
 - [x] AC-1 四区划分/占比/出生点（biome 采样：20.3%/±3%/出生绿地中心）
 - [x] AC-2 过渡带无直线边界（8 射线方差>0 + surfaceBlend 混布）
-- [ ] AC-3 各区 TIER 权重 ±10%
+- [x] AC-3 各区 TIER 权重 ±10%（统计实测）+ 保护期外区零怪 + 同屏上限分区修正
 - [ ] AC-4 lootMul/gearMul 叠乘与期望模型
 - [ ] AC-5 专属怪行为可观测且分区
 - [ ] AC-6 区徽章/首入 toast

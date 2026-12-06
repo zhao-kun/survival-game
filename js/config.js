@@ -16,11 +16,24 @@ export const WORLD = {
 // ---------- 生态区（B1）----------
 // 径向布局：绿地圆心（R1≈SIZE×0.203）+ 三楔形外区（东火烧/南沙漠/北西雪地），边界 hash 扰动
 export const BIOME_CFG = {
-  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454 },
-  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32 },
-  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a },
-  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa },
+  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, tip: '和平的家园，适合立足发展' },
+  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, tip: '疯狂怪物横行，余烬可当燃料' },
+  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, tip: '辐射怪物出没，同屏上限 +1' },
+  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, tip: '辐射横行极危险，同屏上限 +2' },
 };
+
+// B2：区内 TIER 抽取（权重轮盘）——纯函数（day 入参，测试可复现）
+// 绿地：保护期 3 天内纯 t1，之后按表 0.85/0.15/0（比旧全图 0.45 收紧——t2/t3 主场在外区）；
+// 外区固定表值；day ≥ 8 且 snow 区辐射比例 +0.1（封顶 0.85）保留成长感
+export function pickTier(biome, day = 999) {
+  let [t1, t2, t3] = BIOME_CFG[biome].tierP;
+  if (biome === 'grass' && day <= ZOMBIE_CFG.PROTECT_DAYS) [t1, t2, t3] = [1, 0, 0];
+  if (biome === 'snow' && day >= 8) { t2 = Math.max(0, t2 - 0.1); t3 = Math.min(0.85, t3 + 0.1); }   // 辐射比例挤占疯狂档（轮盘和不变才生效）
+  const r = Math.random();
+  if (r < t1) return 1;
+  if (r < t1 + t2) return 2;
+  return 3;
+}
 // biomeAt(x,z)：纯函数（种子 hash 扰动边界，无直线分界），测试可复现
 // R1 = SIZE×0.254：πR1²/128² ≈ 20.3%（绿地占比，三楔各 ≈26.5%）
 export function biomeAt(x, z) {

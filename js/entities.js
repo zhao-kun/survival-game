@@ -2,7 +2,7 @@
 // entities.js —— 僵尸 / 动物 / 掉落物 / 箭矢 / 实体管理器
 // ============================================================
 import * as THREE from 'three';
-import { ZOMBIE_CFG, ANIMAL_CFG, ZOMBIE_LOOT, PLAN_DROP_CHANCE, ITEMS, GAMEPLAY, WORLD, zombieBudget, BOOKS, HEADSHOT_MUL, ENEMY_CFG, enemyStats, pickJob, TIER_PREFIX } from './config.js';
+import { ZOMBIE_CFG, ANIMAL_CFG, ZOMBIE_LOOT, PLAN_DROP_CHANCE, ITEMS, GAMEPLAY, WORLD, zombieBudget, BOOKS, HEADSHOT_MUL, ENEMY_CFG, enemyStats, pickJob, TIER_PREFIX, BIOME_CFG, biomeAt, pickTier } from './config.js';
 const JOB_LOOT = ENEMY_CFG.JOB_LOOT;   // E4 职业专属掉落表
 import { buildHumanoid, buildItemCube, buildZombieJob } from './models.js';
 import { randRange, randInt, clamp } from './utils.js';
@@ -190,11 +190,12 @@ const SKILL_IMPL = {
 
 export class Zombie {
   // E1：job 参数化 —— 缺省 'common' 全乘数 1.0，旧签名 new Zombie(g, level, x, y, z) 零破坏
-  constructor(game, level, x, y, z, job = 'common') {
+  constructor(game, level, x, y, z, job = 'common', biome = 'grass') {   // B2：biome 缺省 grass——旧调用零破坏
     this.game = game;
     this.level = level;          // 大级 tier：1 一般 / 2 疯狂 / 3 辐射
     this.tier = level;           // E3：tier 别名（技能元数据 tierMin 判定用）
     this.job = job;
+    this.biome = biome;          // B2：所在生态区（掉落 lootMul/gearMul 与图鉴读取）
     const cfg = enemyStats(level, job);   // 15 变体最终数值 = TIER 基准 × JOB 乘数
     this.cfg = cfg;
     this.armorPct = cfg.armorPct;         // 职业减伤（特种兵防弹插板）
@@ -871,11 +872,17 @@ export class EntityManager {
     return null;
   }
 
-  // E1：job 缺省按天数/昼夜自动抽职业（门槛+夜晚倾斜+归一化权重）
-  spawnZombie(level, job = null) {
+  // E1：job 缺省按天数/昼夜自动抽职业；B2：level/biome 缺省按落点生态区 tierP 轮盘（返回 Zombie 或 null 供测试断言）
+  spawnZombie(level = null, job = null, biome = null) {
+    const g = this.game;
     const pos = this.surfaceSpawnPos(ZOMBIE_CFG.MIN_DIST, ZOMBIE_CFG.MAX_DIST);
-    if (!pos) return;
-    this.zombies.push(new Zombie(this.game, level, pos.x, pos.y, pos.z, job ?? pickJob(this.game.day, this.game.isNight)));
+    if (!pos) return null;
+    const b = biome ?? biomeAt(pos.x, pos.z);   // 显式传入（测试定点采样）优先
+    if (g.day <= ZOMBIE_CFG.PROTECT_DAYS && b !== 'grass') return null;   // FR-3.3：保护期外区零怪
+    const lv = level ?? pickTier(b, g.day);
+    const z = new Zombie(g, lv, pos.x, pos.y, pos.z, job ?? pickJob(g.day, g.isNight), b);
+    this.zombies.push(z);
+    return z;
   }
 
   spawnAnimal() {
@@ -912,14 +919,12 @@ export class EntityManager {
       this.zombieTimer = budget ? budget.interval : 2;   // 保护期低频探测，结束后立即生效
       if (budget && !this._protectWarned) {
         this._protectWarned = true;
-        g.ui?.toast('⚠️ 新手保护期结束！僵尸开始出没，夜间更多——记得做武器护甲！');
+        g.ui?.toast('⚠️ 新手保护期结束！僵尸开始出没，夜间更多——记得做武器护甲！火烧地/沙漠/雪地也已苏醒，危险与收益并存！');
       }
-      if (budget && this.zombies.length < budget.max) {
-        const r = Math.random();
-        let level = 1;
-        if (r < budget.lv3P) level = 3;
-        else if (r < budget.lv3P + budget.lv2P) level = 2;
-        this.spawnZombie(level);
+      // B2：同屏上限按玩家所在区修正（desert +1 / snow +2）；TIER 改由区内 tierP 轮盘决定
+      const pb = biomeAt(g.player.pos.x, g.player.pos.z);
+      if (budget && this.zombies.length < budget.max + (BIOME_CFG[pb]?.maxAdd ?? 0)) {
+        this.spawnZombie();
       }
     }
 

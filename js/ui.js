@@ -1,7 +1,7 @@
 // ============================================================
 // ui.js —— HUD / 背包 / 合成 / 技能树 / 提示 / 死亡界面
 // ============================================================
-import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX } from './config.js';
+import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt } from './config.js';
 import { EQUIP_SLOTS } from './player.js';
 import { STATION_RECIPES, FUEL } from './stations.js';
 
@@ -498,13 +498,28 @@ export class UI {
       this.el.xpText.classList.toggle('has-points', p.points > 0);
     }
 
+    // B2：区徽章 + 首入提示（切区时更新徽章并 toast 一次；visited 会话内去重，不持久化）
+    const bio = biomeAt(p.pos.x, p.pos.z);
+    if (bio !== this._biome) {
+      this._biome = bio;
+      const bc = BIOME_CFG[bio];
+      this.el.time.style.color = bc.css;   // 徽章色 = 区色调
+      if (!g.visitedBiomes) g.visitedBiomes = new Set(['grass']);   // 出生在绿地，不算首入
+      if (!g.visitedBiomes.has(bio)) {
+        g.visitedBiomes.add(bio);
+        this.toast(`${bc.icon} 首次踏入${bc.name}——${bc.tip}`, bc.css, 5);
+        this.game.sfx?.ui?.();
+      }
+    }
+
     // 时间
     const hour = (6 + g.timeOfDay * 24) % 24;
     const hh = String(Math.floor(hour)).padStart(2, '0');
     const mm = String(Math.floor((hour % 1) * 60)).padStart(2, '0');
     const protect = g.day <= ZOMBIE_CFG.PROTECT_DAYS
       ? ` · 🛡️ 新手保护 ${g.day}/${ZOMBIE_CFG.PROTECT_DAYS}` : '';
-    this.el.time.textContent = `${g.isNight ? '🌙' : '☀️'} 第 ${g.day} 天 · ${hh}:${mm}${protect}`;
+    const bcn = this._biome ? BIOME_CFG[this._biome] : null;   // B2：区徽章（切区时 _biome 已更新）
+    this.el.time.textContent = `${g.isNight ? '🌙' : '☀️'} 第 ${g.day} 天 · ${hh}:${mm}${protect}${bcn ? ` · ${bcn.icon} ${bcn.name}` : ''}`;
 
     // 危险预警（感知）
     const zd = g.entities.nearestZombieDist();
