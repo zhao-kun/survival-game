@@ -234,7 +234,13 @@ class Game {
       this.camera.lookAt(c, 8, c);
     }
 
-    this.world.rebuildDirty();
+    // B1：惰性分帧重建（每帧最多 2 个 chunk）+ 视距剔除（远处 chunk 隐藏保 FPS）
+    if (this.state === 'playing') {
+      this.world.rebuildDirty(this.player.pos, 2);
+      this.world.updateVisibility(this.player.pos);
+    } else {
+      this.world.rebuildDirty(null, 2);
+    }
     this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
   };

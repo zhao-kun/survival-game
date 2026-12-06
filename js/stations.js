@@ -20,7 +20,7 @@ import { ITEMS, BLOCK, BLOCKS } from './config.js';
 // 每个单位燃料的燃烧时长（秒，真实时间）
 // 燃料表：id → 燃烧秒数（1 木板 = 60 秒 = 1 小时游戏时间的 1/60）；木板的制作物（木棍/木工具/弓箭等）也能当柴烧
 export const FUEL = {
-  plank: 60, log: 120, stick: 15, coal: 90,
+  plank: 60, log: 120, stick: 15, coal: 90, ember: 90,   // B1：余烬块＝煤同效（火烧地拾荒燃料）
   wood_pickaxe: 15, wood_axe: 15, wood_shovel: 15, wood_hammer: 15, wood_club: 15, wood_knife: 15,
   bow: 20, crossbow: 10, arrow: 5, bolt: 5,
 };

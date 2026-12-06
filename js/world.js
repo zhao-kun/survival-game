@@ -2,7 +2,7 @@
 // world.js —— 体素世界：地形生成 / 区块渲染 / 射线检测 / 碰撞
 // ============================================================
 import * as THREE from 'three';
-import { BLOCK, BLOCKS, WORLD } from './config.js';
+import { BLOCK, BLOCKS, WORLD, BIOME_CFG, biomeAt, surfaceBlend } from './config.js';
 import { Noise, keyOf, clamp, hash2 } from './utils.js';
 import { getBlockMaterial } from './textures.js';
 
@@ -69,6 +69,10 @@ export class World {
         let h = Math.floor(4 + e * 11);                 // 地表高度 4~14
         h = clamp(h, 3, 13);
         const beach = h <= WORLD.WATER_LEVEL + 1;       // 水边沙滩
+        // B1：生态区表层——绿地草/火烧地焦土+余烬/沙漠沙/雪地雪；过渡带混布
+        const biome = surfaceBlend(x, z, biomeAt(x, z));
+        const surfId = beach && biome === 'grass' ? BLOCK.SAND
+          : { grass: BLOCK.GRASS, ember: BLOCK.ASH, desert: BLOCK.SAND, snow: BLOCK.SNOW }[biome] ?? BLOCK.GRASS;   // 键=biome key
 
         for (let y = 0; y <= h; y++) {
           let id;
@@ -77,9 +81,13 @@ export class World {
             // 石层 + 矿物
             const r = hash2(x * 31 + y * 7, z * 17 + y * 3, WORLD.SEED + 5);
             id = r < 0.013 ? BLOCK.IRON_ORE : r < 0.042 ? BLOCK.COAL_ORE : BLOCK.STONE;
-          } else if (y < h) id = beach ? BLOCK.SAND : BLOCK.DIRT;
-          else id = beach ? BLOCK.SAND : BLOCK.GRASS;
+          } else if (y < h) id = (beach && biome === 'grass') || biome === 'desert' ? BLOCK.SAND : BLOCK.DIRT;
+          else id = surfId;
           this.blocks.set(keyOf(x, y, z), id);
+        }
+        // 火烧地余烬散布（表层，8%，夜间自发光）
+        if (biome === 'ember' && !beach && hash2(x | 0, z | 0, WORLD.SEED + 405) < BIOME_CFG.ember.emberChance) {
+          this.blocks.set(keyOf(x, h, z), BLOCK.EMBER);
         }
         // 水体
         if (h < WORLD.WATER_LEVEL) {
@@ -90,12 +98,17 @@ export class World {
       }
     }
 
-    // 树木
+    // 树木（B1：火烧地/沙漠无树；雪地稀疏 0.3×；绿地原密度）
+    const TREE_P = 0.018;
     for (let x = 3; x < S - 3; x++) {
       for (let z = 3; z < S - 3; z++) {
-        if (hash2(x, z, WORLD.SEED + 91) > 0.018) continue;
+        const biome = biomeAt(x, z);
+        const treeMul = BIOME_CFG[biome].treeMul;
+        if (treeMul === 0) continue;
+        if (hash2(x, z, WORLD.SEED + 91) > TREE_P * treeMul) continue;
         const y = this.surfaceY(x, z) - 1;
-        if (this.getBlock(x, y, z) !== BLOCK.GRASS) continue;
+        const sb = this.getBlock(x, y, z);
+        if (sb !== BLOCK.GRASS && sb !== BLOCK.SNOW) continue;   // 雪地针叶树长在雪上
         const th = 4 + (hash2(x, z, WORLD.SEED + 7) * 2 | 0);
         for (let i = 1; i <= th; i++) this.blocks.set(keyOf(x, y + i, z), BLOCK.LOG);
         const top = y + th;
@@ -122,11 +135,31 @@ export class World {
     for (const ck of this.chunkData.keys()) this.dirty.add(ck);
   }
 
-  // ---------------- 区块网格重建 ----------------
-  rebuildDirty() {
+  // ---------------- 视距剔除（B1：128² 世界 64 chunk 全渲染 FPS 暴跌，按距玩家距离隐藏远处 chunk）----------------
+  updateVisibility(playerPos) {
+    if (!playerPos) return;
+    const px = playerPos.x, pz = playerPos.z;
+    const VIEW = 40;   // ≈2.5 chunk（可见 ~8 chunk；远处地形已在逻辑层，走近即重建可见）
+    for (const [ck, meshes] of this.chunkMeshes) {
+      const [cx, cz] = ck.split(',').map(Number);
+      const mx = (cx + 0.5) * WORLD.CHUNK - px, mz = (cz + 0.5) * WORLD.CHUNK - pz;
+      const vis = mx * mx + mz * mz < VIEW * VIEW;
+      for (const m of meshes) m.visible = vis;
+    }
+  }
+
+  // ---------------- 区块网格重建（B1：惰性分帧，按距玩家距离排序，每帧最多 maxChunks 个）----------------
+  rebuildDirty(playerPos = null, maxChunks = Infinity) {
     if (this.dirty.size === 0) return;
-    for (const ck of this.dirty) this.rebuildChunk(ck);
-    this.dirty.clear();
+    let list = [...this.dirty];
+    if (playerPos && maxChunks < list.length) {
+      const px = playerPos.x, pz = playerPos.z;
+      const d = ck => { const [cx, cz] = ck.split(',').map(Number); const mx = (cx + 0.5) * WORLD.CHUNK - px, mz = (cz + 0.5) * WORLD.CHUNK - pz; return mx * mx + mz * mz; };
+      list.sort((a, b) => d(a) - d(b));
+      list = list.slice(0, maxChunks);
+    }
+    for (const ck of list) this.rebuildChunk(ck);
+    for (const ck of list) this.dirty.delete(ck);   // 未建的留在 dirty，下帧继续
   }
 
   rebuildChunk(ck) {

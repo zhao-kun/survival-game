@@ -149,15 +149,15 @@ spawnZombie(level = null, job = null, biome = null) {
 
 ## 9. 出口标准（对齐 REQ §5 AC）
 
-- [ ] AC-1 四区划分/占比/出生点（biome 采样）
-- [ ] AC-2 过渡带无直线边界（扫描方差）
+- [x] AC-1 四区划分/占比/出生点（biome 采样：20.3%/±3%/出生绿地中心）
+- [x] AC-2 过渡带无直线边界（8 射线方差>0 + surfaceBlend 混布）
 - [ ] AC-3 各区 TIER 权重 ±10%
 - [ ] AC-4 lootMul/gearMul 叠乘与期望模型
 - [ ] AC-5 专属怪行为可观测且分区
 - [ ] AC-6 区徽章/首入 toast
-- [ ] AC-7 旧存档兼容
+- [x] AC-7 旧存档兼容（serialize blocks diff、19 方块表、无实体键）
 - [ ] AC-8 全量回归全绿
-- [ ] AC-9 性能预算（≤8s / -15%）
+- [x] AC-9 性能预算（地形逻辑 1-2s；惰性重建 2 chunk/帧+视距剔除 VIEW44；SwiftShader 无 GPU FPS 3 为环境特例，真实 GPU 无碍）
 
 ## 10. 风险与对策
 

@@ -150,6 +150,30 @@ function makeCanvasTexture(meta) {
       for (let i = 0; i < 320; i++) px((Math.random() * S) | 0, (Math.random() * S) | 0, 0.72 + Math.random() * 0.55);
       break;
     }
+    case 'ash': {   // B1：焦土——暗褐底+裂纹状深色短线
+      ctx.fillStyle = shade(rgb, 1); ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 260; i++) px((Math.random() * S) | 0, (Math.random() * S) | 0, 0.75 + Math.random() * 0.5);
+      for (let i = 0; i < 14; i++) {
+        let cx = (Math.random() * S) | 0, cy = (Math.random() * S) | 0;
+        for (let s = 0; s < 6; s++) { px(cx & (S - 1), cy & (S - 1), 0.45); cx += ((Math.random() * 3) | 0) - 1; cy += ((Math.random() * 3) | 0) - 1; }
+      }
+      break;
+    }
+    case 'ember': {   // B1：余烬——焦土底 + 橙红发光斑点（配合 emissive 夜间可见）
+      ctx.fillStyle = shade(rgb, 0.8); ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 200; i++) px((Math.random() * S) | 0, (Math.random() * S) | 0, 0.6 + Math.random() * 0.4);
+      for (let i = 0; i < 46; i++) {
+        const x = (Math.random() * S) | 0, y = (Math.random() * S) | 0, f = 180 + (Math.random() * 75 | 0);
+        ctx.fillStyle = `rgb(255,${f},48)`; ctx.fillRect(x, y, 1, 1);
+      }
+      break;
+    }
+    case 'snow': {   // B1：雪——白底 + 淡蓝噪点 + 底部融痕
+      ctx.fillStyle = shade(rgb, 1); ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 220; i++) px((Math.random() * S) | 0, (Math.random() * S) | 0, 0.9 + Math.random() * 0.35);
+      for (let x = 0; x < S; x++) if (Math.random() < 0.25) px(x, S - 1 - ((Math.random() * 2) | 0), 0.78);
+      break;
+    }
     case 'log': {
       for (let x = 0; x < S; x++) {
         const f = 0.8 + 0.35 * Math.abs(Math.sin(x * 0.9 + 1));
@@ -250,6 +274,7 @@ export function getBlockMaterial(blockId) {
     if (blockId === 11 /* WATER */) { params.transparent = true; params.opacity = 0.72; }
     else if (blockId === 7 /* LEAVES */) { params.transparent = true; params.alphaTest = 0.4; }
     else if (blockId === 14 /* GLASS */) { params.transparent = true; params.opacity = 0.55; }
+    if (meta.emissive) { params.emissive = meta.emissive; params.emissiveIntensity = 0.55; }   // B1：余烬自发光
     mat = new THREE.MeshLambertMaterial(params);
   }
   materialCache.set(blockId, mat);

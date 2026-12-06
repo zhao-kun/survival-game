@@ -1,16 +1,48 @@
 // ============================================================
 // config.js —— 全局配置：世界参数 / 方块 / 物品 / 配方 / 技能树
 // ============================================================
+import { hash2 } from './utils.js';   // B1：biomeAt 边界扰动哈希（utils 为纯函数无反向依赖，无循环）
 
 // ---------- 世界参数 ----------
 export const WORLD = {
-  SIZE: 64,          // 世界边长（方块数）
+  SIZE: 128,         // 世界边长（方块数）——B1 生态区系统：64→128（面积×4）
   HEIGHT: 28,        // 世界高度
   CHUNK: 16,         // 渲染区块边长
   WATER_LEVEL: 8,    // 海平面
-  SEED: 1379,        // 地形种子
+  SEED: 1391,        // 地形种子——B1 校准：绿地中心高 10、水面仅 3%（1379 中心落水 28%）
   DAY_LENGTH: 3600,  // 一天时长（秒）——设计为真实 1 小时，0=清晨
 };
+
+// ---------- 生态区（B1）----------
+// 径向布局：绿地圆心（R1≈SIZE×0.203）+ 三楔形外区（东火烧/南沙漠/北西雪地），边界 hash 扰动
+export const BIOME_CFG = {
+  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454 },
+  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32 },
+  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a },
+  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa },
+};
+// biomeAt(x,z)：纯函数（种子 hash 扰动边界，无直线分界），测试可复现
+// R1 = SIZE×0.254：πR1²/128² ≈ 20.3%（绿地占比，三楔各 ≈26.5%）
+export function biomeAt(x, z) {
+  const C = WORLD.SIZE / 2;
+  const dx = x - C, dz = z - C;
+  const dist = Math.hypot(dx, dz) + (hash2(x | 0, z | 0, WORLD.SEED + 401) - 0.5) * 12;   // 圆界扰动 ±6
+  if (dist < WORLD.SIZE * 0.254) return 'grass';                                          // R1≈32.5
+  const ang = Math.atan2(dz, dx) + (hash2(x | 0, z | 0, WORLD.SEED + 402) - 0.5) * 0.20;  // 角界扰动 ±0.1rad
+  if (ang >= -Math.PI / 3 && ang < Math.PI / 3) return 'ember';                           // 东
+  if (ang >= Math.PI / 3 && ang < Math.PI) return 'desert';                               // 南
+  return 'snow';                                                                          // 北+西
+}
+// 过渡带混布：圆界 ±2 格内 50% 概率用相邻区表层替换（视觉过渡，无直线接缝）
+export function surfaceBlend(x, z, biome) {
+  const C = WORLD.SIZE / 2;
+  const dx = x - C, dz = z - C;
+  const nearCircle = Math.abs(Math.hypot(dx, dz) - WORLD.SIZE * 0.254) < 2;
+  if (nearCircle && hash2(x | 0, z | 0, WORLD.SEED + 403) < 0.5) {
+    return biome === 'grass' ? 'ash' : 'grass';   // 圆界两侧互混
+  }
+  return biome;
+}
 
 // ---------- 物理与生存参数 ----------
 export const GAMEPLAY = {
@@ -37,6 +69,7 @@ export const BLOCK = {
   AIR: 0, BEDROCK: 1, GRASS: 2, DIRT: 3, STONE: 4, SAND: 5,
   LOG: 6, LEAVES: 7, PLANK: 8, IRON_ORE: 9, COAL_ORE: 10,
   WATER: 11, CAMPFIRE: 12, FURNACE: 13, GLASS: 14, WORKBENCH: 15,
+  ASH: 16, EMBER: 17, SNOW: 18,   // B1 生态区方块：焦土/余烬（自发光）/雪
 };
 
 // hardness：徒手采集所需秒数（配合工具会加速）；needsTool：必须用对应工具
@@ -58,6 +91,10 @@ export const BLOCKS = {
   [BLOCK.GLASS]:    { name: '玻璃',   color: 0xbfe3ef, texture: 'glass',  solid: true,  transparent: true, hardness: 0.5, drop: 'glass', xp: 2 },
   // station: 右键打开对应容器界面（篝火/熔炉/工作台）
   [BLOCK.WORKBENCH]:{ name: '工作台', color: 0xa97c50, texture: 'workbench', solid: true, hardness: 2.5, tool: 'axe', drop: 'workbench', xp: 3, station: 'workbench' },
+  // B1 生态区方块
+  [BLOCK.ASH]:     { name: '焦土',   color: 0x5a3a28, texture: 'ash',   solid: true,  hardness: 0.7, tool: 'shovel', drop: 'ash',   xp: 3 },
+  [BLOCK.EMBER]:   { name: '余烬',   color: 0xd96a2f, texture: 'ember', solid: true,  hardness: 0.9, tool: 'shovel', drop: 'ember', xp: 3, emissive: 0xff6a1f },
+  [BLOCK.SNOW]:    { name: '雪块',   color: 0xe8f0f8, texture: 'snow',  solid: true,  hardness: 0.5, tool: 'shovel', drop: 'snow',  xp: 3 },
 };
 
 // ---------- 武器/工具品级 ----------
@@ -79,6 +116,9 @@ export const ITEMS = {
   stone:      { name: '石头',   icon: '🪨', color: 0x8d8d8d, kind: 'material', stack: 64, block: BLOCK.STONE },
   dirt:       { name: '泥土',   icon: '🟤', color: 0x8a5a33, kind: 'material', stack: 64, block: BLOCK.DIRT },
   sand:       { name: '沙子',   icon: '🟨', color: 0xd8c97e, kind: 'material', stack: 64, block: BLOCK.SAND },
+  ash:        { name: '焦土块', icon: '🟫', color: 0x5a3a28, kind: 'material', stack: 64, block: BLOCK.ASH },
+  ember:      { name: '余烬块', icon: '🔥', color: 0xd96a2f, kind: 'material', stack: 64, block: BLOCK.EMBER },
+  snow:       { name: '雪块',   icon: '⬜', color: 0xe8f0f8, kind: 'material', stack: 64, block: BLOCK.SNOW },
   coal:       { name: '煤炭',   icon: '⚫', color: 0x30302e, kind: 'material', stack: 64 },
   iron_ore:   { name: '铁矿石', icon: '🟠', color: 0xb08b64, kind: 'material', stack: 64 },
   iron_ingot: { name: '铁锭',   icon: '🔩', color: 0xc8cdd6, kind: 'material', stack: 64 },
@@ -722,6 +762,9 @@ const DESC_PATCH = {
   stone: '石头 · 石质工具/武器原料，可搭建熔炉/石制建筑',
   dirt: '泥土 · 挖掘地表获得，可填坑搭路',
   sand: '沙子 · 河边沙滩采集；熔炼成玻璃的原料',
+  ash: '焦土 · 火烧地地表，可搭建暗色建筑',
+  ember: '余烬 · 火烧地发光矿块；可作燃料（与煤同效）',
+  snow: '雪块 · 雪地地表，可搭建白色建筑',
   coal: '煤 · 熔炉/篝火燃料（燃烧时间最长）',
   iron_ore: '铁矿石 · 石镐开采；熔炉熔炼成铁锭',
   iron_ingot: '铁锭 · 铁质工具/武器/护甲的通用原料',
