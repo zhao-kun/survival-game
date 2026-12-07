@@ -373,13 +373,15 @@ export class Zombie {
     const ekey = `${this.level}_${this.job}`;
     if (!ency[ekey]) g.ui.toast(`📖 图鉴解锁：${TIER_PREFIX[this.level] ?? ''}${this.cfg.name}`, '#7fff7f');
     ency[ekey] = (ency[ekey] ?? 0) + 1;
-    dropBook(g, this.pos, 0.07);   // M3：僵尸 7% 掉技能书
+    // B3：生态区掉落加成——lootMul 乘数量（叠精英 ×2，四舍五入≥1），gearMul 只乘图纸/书/装备概率（防通胀）
+    const bcfg = BIOME_CFG[this.biome] ?? BIOME_CFG.grass;
+    dropBook(g, this.pos, 0.07 * bcfg.gearMul);   // M3：僵尸 7% 掉技能书；B3：×gearMul
     // 掉落判定：通用表
     const dropMul = (g.player.mods ?? g.skills.mods).dropMul;
     for (const entry of ZOMBIE_LOOT) {
       if (Math.random() < entry.chance * dropMul) {
         const drop = entry.make(this.level);
-        if (drop) g.entities.spawnDrop(drop.id, drop.n * (this.elite ? 2 : 1), this.pos);
+        if (drop) g.entities.spawnDrop(drop.id, Math.max(1, Math.round(drop.n * (this.elite ? 2 : 1) * bcfg.lootMul)), this.pos);
       }
     }
     // E4：职业专属掉落叠加判定（通用表之上，同格式同加成）；E5：精英掉落数量 ×2（书/图纸不乘）
@@ -387,11 +389,13 @@ export class Zombie {
     for (const entry of (JOB_LOOT[this.job] ?? [])) {
       if (Math.random() < entry.chance * dropMul) {
         const drop = entry.make(this.level);
-        if (drop) g.entities.spawnDrop(drop.id, drop.n * lootMul, this.pos);
+        if (drop) g.entities.spawnDrop(drop.id, Math.max(1, Math.round(drop.n * lootMul * bcfg.lootMul)), this.pos);
       }
     }
-    // 配方图纸：从尚未学会的图纸中随机掉一张（全学会后不掉）；E4：文员携带文件 ×1.5
-    if (Math.random() < PLAN_DROP_CHANCE * (this.job === 'clerk' ? 1.5 : 1) * dropMul) {
+    // B3：专属材料（普通怪 0.35×lootMul——雪地期望 0.7/只；B4 专属怪必掉 ×1）
+    if (bcfg.material && Math.random() < 0.35 * bcfg.lootMul) g.entities.spawnDrop(bcfg.material, 1, this.pos);
+    // 配方图纸：从尚未学会的图纸中随机掉一张（全学会后不掉）；E4：文员携带文件 ×1.5；B3：×gearMul
+    if (Math.random() < PLAN_DROP_CHANCE * (this.job === 'clerk' ? 1.5 : 1) * dropMul * bcfg.gearMul) {
       const pool = Object.entries(ITEMS).filter(([, d]) => d.kind === 'plan' && !(g.unlocked instanceof Set && g.unlocked.has(d.learn)));
       if (pool.length) {
         const [id] = pool[Math.floor(Math.random() * pool.length)];

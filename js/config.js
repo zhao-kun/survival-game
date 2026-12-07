@@ -16,10 +16,11 @@ export const WORLD = {
 // ---------- 生态区（B1）----------
 // 径向布局：绿地圆心（R1≈SIZE×0.203）+ 三楔形外区（东火烧/南沙漠/北西雪地），边界 hash 扰动
 export const BIOME_CFG = {
-  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, tip: '和平的家园，适合立足发展' },
-  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, tip: '疯狂怪物横行，余烬可当燃料' },
-  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, tip: '辐射怪物出没，同屏上限 +1' },
-  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, tip: '辐射横行极危险，同屏上限 +2' },
+  //   tierP B2 生成轮盘；maxAdd B2 同屏上限；lootMul B3 掉落数量乘数；gearMul B3 图纸/书/装备概率乘数；material B3 专属材料
+  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, lootMul: 1.0, gearMul: 1.0, material: null,          tip: '和平的家园，适合立足发展' },
+  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, lootMul: 1.4, gearMul: 1.3, material: 'ember_shard', tip: '疯狂怪物横行，余烬可当燃料' },
+  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, lootMul: 1.7, gearMul: 1.6, material: 'sand_crystal', tip: '辐射怪物出没，同屏上限 +1' },
+  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, lootMul: 2.0, gearMul: 2.0, material: 'frost_core',  tip: '辐射横行极危险，同屏上限 +2' },
 };
 
 // B2：区内 TIER 抽取（权重轮盘）——纯函数（day 入参，测试可复现）
@@ -130,6 +131,9 @@ export const ITEMS = {
   dirt:       { name: '泥土',   icon: '🟤', color: 0x8a5a33, kind: 'material', stack: 64, block: BLOCK.DIRT },
   sand:       { name: '沙子',   icon: '🟨', color: 0xd8c97e, kind: 'material', stack: 64, block: BLOCK.SAND },
   ash:        { name: '焦土块', icon: '🟫', color: 0x5a3a28, kind: 'material', stack: 64, block: BLOCK.ASH },
+  ember_shard:   { name: '火晶', icon: '🔥', color: 0xff6a1f, kind: 'material', stack: 64, desc: '火烧地专属材料：余烬结晶，可入熔炉作燃料（同煤炭）' },   // B3 生态区专属掉落
+  sand_crystal:  { name: '沙晶', icon: '💠', color: 0xe8d29a, kind: 'material', stack: 64, desc: '沙漠专属材料：黄沙凝结的晶体（高阶素材预留）' },
+  frost_core:    { name: '冰魄', icon: '❄', color: 0xa8d8f0, kind: 'material', stack: 64, desc: '雪地专属材料：极寒凝成的冰核（高阶素材预留）' },
   ember:      { name: '余烬块', icon: '🔥', color: 0xd96a2f, kind: 'material', stack: 64, block: BLOCK.EMBER },
   snow:       { name: '雪块',   icon: '⬜', color: 0xe8f0f8, kind: 'material', stack: 64, block: BLOCK.SNOW },
   coal:       { name: '煤炭',   icon: '⚫', color: 0x30302e, kind: 'material', stack: 64 },
