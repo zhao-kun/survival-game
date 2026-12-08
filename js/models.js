@@ -2,7 +2,7 @@
 // models.js —— 简易人形模型 / 手持物品模型构建
 // ============================================================
 import * as THREE from 'three';
-import { ITEMS, TIER } from './config.js';
+import { ITEMS, TIER, SPECIAL_CFG } from './config.js';
 
 function mat(color) { return new THREE.MeshLambertMaterial({ color }); }
 
@@ -170,5 +170,61 @@ export function buildZombieJob(job = 'common', tier = 1, scale = 1) {
     }
   }
   g.userData.jobTags = tags;
+  return g;
+}
+
+// ============================================================
+// B4 生态区专属怪模型（docs/BIOMES-DESIGN.md §7）—— 程序化无资产
+// 焦骸：炭黑躯干 + 橙色裂纹 emissive + 佝偻；沙匪：沙黄披风 + 缠头 + 右手木矛；冰霜狼：灰蓝四足兽体 + 蓝眼发光
+// ============================================================
+export function buildSpecial(kind, scale = 1) {
+  if (kind === 'frost_wolf') return buildWolf(scale);
+  let g;
+  if (kind === 'charred_husk') {
+    const c = SPECIAL_CFG.charred_husk;
+    g = buildHumanoid({ skin: 0x1a1410, shirt: 0x1a1410, pants: 0x141010, armsForward: true, facing: 1, scale, eyeColor: 0xff6a1f });
+    // 橙色裂纹（躯干 emissive 细盒，随躯干前倾）
+    const crackMat = new THREE.MeshLambertMaterial({ color: 0xff6a1f, emissive: 0xcc4a10 });
+    for (const [w, y] of [[0.54, 0.98], [0.40, 1.16], [0.30, 0.86]]) {
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(w, 0.035, 0.30), crackMat);
+      cr.position.set((y % 2 - 1) * 0.1, y, 0.01);
+      g.torso.add(cr);
+    }
+    // 佝偻：躯干前倾 + 头前压
+    g.torso.rotation.x = 0.22;
+    g.head.rotation.x = 0.3;
+  } else if (kind === 'dune_raider') {
+    const c = SPECIAL_CFG.dune_raider;
+    g = buildHumanoid({ skin: 0xd9b96a, shirt: 0xc9a24a, pants: 0xa8874a, armsForward: true, facing: 1, scale, eyeColor: 0x2a2a2a });
+    addBox(g.head, 0.38, 0.10, 0.38, 0xb89a5a, 0, 0.28, 0);            // 缠头
+    addBox(g, 0.54, 0.68, 0.04, 0xc9a24a, 0, 1.05, -0.17);             // 披风（背板）
+    addBox(g.held, 0.05, 0.05, 0.95, 0x8a6236, 0, 0, -0.15);           // 木矛杆
+    addBox(g.held, 0.035, 0.035, 0.16, 0x9a9a9a, 0, 0, -0.68);         // 矛头
+  }
+  return g;
+}
+
+// 冰霜狼：四足兽体（复用 Animal 骨架风格），前腿对 = legL/legR（Zombie 摆腿兼容），后腿对 = legL2/legR2
+function buildWolf(scale = 1.1) {
+  const c = SPECIAL_CFG.frost_wolf;
+  const g = new THREE.Group();
+  const body = 0x8a9ab0, dark = 0x6a7a90;
+  addBox(g, 0.5, 0.45, 1.05, body, 0, 0.62, 0);                          // 躯干
+  addBox(g, 0.36, 0.34, 0.42, body, 0, 0.8, 0.62);                       // 头（面向 +Z，同 Zombie atan2 转向）
+  addBox(g, 0.18, 0.16, 0.24, dark, 0, 0.72, 0.88);                      // 吻部
+  addBox(g, 0.08, 0.18, 0.06, dark, -0.12, 1.04, 0.58);                  // 左耳
+  addBox(g, 0.08, 0.18, 0.06, dark, 0.12, 1.04, 0.58);                   // 右耳
+  const eyeMat = new THREE.MeshLambertMaterial({ color: c.chill ? 0x66ccff : 0xffffff, emissive: 0x66ccff });   // 蓝眼发光
+  for (const ex of [-0.09, 0.09]) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.03), eyeMat);
+    e.position.set(ex, 0.86, 0.84); g.add(e);
+  }
+  const tail = addBox(g, 0.1, 0.1, 0.55, dark, 0, 0.72, -0.68);          // 尾巴
+  tail.rotation.x = 0.5;
+  // 四腿 pivot（绕髋旋转，走路摆腿）
+  const leg = (x, z) => { const p = new THREE.Group(); p.position.set(x, 0.45, z); addBox(p, 0.13, 0.42, 0.13, dark, 0, -0.21, 0); g.add(p); return p; };
+  g.legL = leg(-0.17, 0.38); g.legR = leg(0.17, 0.38);                   // 前腿对
+  g.legL2 = leg(-0.17, -0.38); g.legR2 = leg(0.17, -0.38);               // 后腿对
+  g.scale.setScalar(scale);
   return g;
 }

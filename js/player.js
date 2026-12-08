@@ -2,7 +2,7 @@
 // player.js —— 玩家：移动物理 / 相机(第一&第三人称) / 生存数值 / 经验
 // ============================================================
 import * as THREE from 'three';
-import { WORLD, GAMEPLAY, ITEMS, EFFECTS, BLOCK, pluginFits, hostTargetName, armorInfo, ENEMY_CFG } from './config.js';
+import { WORLD, GAMEPLAY, ITEMS, EFFECTS, BLOCK, pluginFits, hostTargetName, armorInfo, ENEMY_CFG, SPECIAL_CFG } from './config.js';
 import { buildHumanoid, buildHeldItem } from './models.js';
 import { clamp } from './utils.js';
 
@@ -390,11 +390,11 @@ export class Player {
         if (dist < radius || dist > 20) continue;   // 贴脸不算（已在攻击范围）/ 超距不显示
         c.multiplyScalar(1 / dist);
         if (c.dot(look) < 0.9848) continue;         // ≈10° 准星锥
-        // E6：僵尸名牌 = 职业 emoji + 名（cfg.name 已含「狂暴·」前缀），动物保持静态名
+        // E6：僵尸名牌 = 职业 emoji + 名（cfg.name 已含「狂暴·」前缀），动物保持静态名；B4：专属怪 = 专属 emoji + 名
         if (dist < bestDist) { bestDist = dist; best = { mob: m, name: typeof nameOf === 'function' ? nameOf(m) : nameOf, hp: Math.max(0, Math.ceil(m.hp)), maxHp: m.maxHp }; }
       }
     };
-    consider(g.entities.zombies, m => `${ENEMY_CFG.JOBS[m.job]?.icon ?? ''}${m.cfg?.name ?? '僵尸'}`, 0.9, 0.6);
+    consider(g.entities.zombies, m => m.kind ? `${SPECIAL_CFG[m.kind]?.icon ?? ''}${m.cfg?.name ?? ''}` : `${ENEMY_CFG.JOBS[m.job]?.icon ?? ''}${m.cfg?.name ?? '僵尸'}`, 0.9, 0.6);
     consider(g.entities.animals, '野猪', 0.55, 0.5);
     return best;
   }

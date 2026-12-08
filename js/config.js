@@ -17,10 +17,11 @@ export const WORLD = {
 // 径向布局：绿地圆心（R1≈SIZE×0.203）+ 三楔形外区（东火烧/南沙漠/北西雪地），边界 hash 扰动
 export const BIOME_CFG = {
   //   tierP B2 生成轮盘；maxAdd B2 同屏上限；lootMul B3 掉落数量乘数；gearMul B3 图纸/书/装备概率乘数；material B3 专属材料
-  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, lootMul: 1.0, gearMul: 1.0, material: null,          tip: '和平的家园，适合立足发展' },
-  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, lootMul: 1.4, gearMul: 1.3, material: 'ember_shard', tip: '疯狂怪物横行，余烬可当燃料' },
-  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, lootMul: 1.7, gearMul: 1.6, material: 'sand_crystal', tip: '辐射怪物出没，同屏上限 +1' },
-  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, lootMul: 2.0, gearMul: 2.0, material: 'frost_core',  tip: '辐射横行极危险，同屏上限 +2' },
+  //   barColor B4：专属怪 3D 血条色（数字色值，与 css 同源）
+  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, lootMul: 1.0, gearMul: 1.0, material: null,          barColor: 0x7cc454, tip: '和平的家园，适合立足发展' },
+  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, lootMul: 1.4, gearMul: 1.3, material: 'ember_shard', barColor: 0xd96a3a, tip: '疯狂怪物横行，余烬可当燃料' },
+  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, lootMul: 1.7, gearMul: 1.6, material: 'sand_crystal', barColor: 0xd9b96a, tip: '辐射怪物出没，同屏上限 +1' },
+  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, lootMul: 2.0, gearMul: 2.0, material: 'frost_core',  barColor: 0x8fc8ec, tip: '辐射横行极危险，同屏上限 +2' },
 };
 
 // B2：区内 TIER 抽取（权重轮盘）——纯函数（day 入参，测试可复现）
@@ -269,6 +270,11 @@ export const EFFECTS = {
     name: '感染', icon: '🦠', color: '#8fbf4d', negative: true,
     moveMul: 0.7,       // 移速乘子（fxMul 读取）
     desc: '移速降低 30%（医生感染采样）',
+  },
+  chill: {
+    name: '寒冷', icon: '❄', color: '#a8d8f0', negative: true,
+    moveMul: 0.7,       // 移速乘子（fxMul 读取）——冰霜狼寒息
+    desc: '彻骨寒意，移速 -30%（2.5s）',
   },
   concussion: {
     name: '脑震荡', icon: '💫', color: '#c39bff', negative: true,
@@ -614,6 +620,33 @@ export const ANIMAL_CFG = {
   MAX: 8, SPAWN_INTERVAL: 9,
   hp: 20, xp: 12, drop: 'raw_meat',
   drop2: 'leather', drop2Chance: 0.7,   // 猪额外掉落皮革（用于装备制作）
+};
+
+// ============================================================
+// B4 生态区专属怪（docs/BIOMES-DESIGN.md §7）—— 数据表驱动，平衡调整不改代码
+// SpecialMob extends Zombie 复用血条/掉落/图鉴链路；冰霜狼复用 Animal 四足骨架
+// 生成： EntityManager.spawnSpecial —— 区内怪物预算的 12% 份额给专属怪，落点强制本区
+// ============================================================
+export const SPECIAL_CFG = {
+  charred_husk: {
+    name: '焦骸', icon: '💀', biome: 'ember', tierLevel: 2,
+    hp: 49, damage: 14, speed: 2.9, scale: 1.0, detect: 14, xp: 45,
+    explode: { t: 1.5, r: 3, dmg: 30, particles: 24 },   // 死亡自爆：hp≤0 → 1.5s 引信（躯干闪烁+红圈）→ 3m 范围 30 伤
+    drop: [{ id: 'coal', n: 1, chance: 0.4 }],           // 煤炭 0.4（材料必掉 ×1 在 die() 内）
+  },
+  dune_raider: {
+    name: '沙匪', icon: '🏹', biome: 'desert', tierLevel: 2,
+    hp: 77, damage: 16, speed: 2.7, scale: 1.0, detect: 16, xp: 55,
+    throwSpear: { cd: 2, dmg: 16, min: 6, max: 10 },     // 游走投矛：保持 6-10m（近则后退），cd 2s 弹道可视可侧闪
+    drop: [{ id: 'arrow', n: 2, chance: 0.5 }],
+  },
+  frost_wolf: {
+    name: '冰霜狼', icon: '🐺', biome: 'snow', tierLevel: 3,
+    hp: 90, damage: 20, speed: 3.4, scale: 1.1, detect: 18, xp: 70,
+    chill: { dur: 2.5 },                                  // 寒息：命中玩家附加 chill 2.5s（移速 ×0.7 + 淡蓝 vignette）
+    pack: true, moraleMul: 1.3,                           // 群猎：成对生成；同伴被杀 → 剩余狼攻速 ×1.3
+    drop: [{ id: 'raw_meat', n: 2, chance: 1.0 }],
+  },
 };
 
 // ============================================================

@@ -153,7 +153,7 @@ spawnZombie(level = null, job = null, biome = null) {
 - [x] AC-2 过渡带无直线边界（8 射线方差>0 + surfaceBlend 混布）
 - [x] AC-3 各区 TIER 权重 ±10%（统计实测）+ 保护期外区零怪 + 同屏上限分区修正
 - [x] AC-4 lootMul/gearMul 叠乘与期望模型（雪地/绿地数量比 2.0 实测；图纸/书 ratio≈2.0；FR-4.5 净收益≈1.14 不失控）
-- [ ] AC-5 专属怪行为可观测且分区（B4 专属怪落地后补验；B3 已验三区专属材料产出可拾取）
+- [x] AC-5 专属怪行为可观测且分区（焦骸自爆红圈/沙匪投矛弹道/冰霜狼成对均实测；落点强制本区；图鉴/HUD/血条区色可辨）
 - [ ] AC-6 区徽章/首入 toast
 - [x] AC-7 旧存档兼容（serialize blocks diff、19 方块表、无实体键）
 - [ ] AC-8 全量回归全绿

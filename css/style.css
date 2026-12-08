@@ -92,6 +92,7 @@ body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif
 
 /* 受伤 / 僵尸警告 */
 #damage-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(180,0,0,.55) 100%); }
+#chill-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(120,180,255,.5) 100%); transition: opacity .3s; pointer-events: none; }   /* B4 冰霜狼寒息 */
 #zombie-warning { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 70%, rgba(120,0,0,.5) 100%); }
 
 /* ================= 准星目标怪物血量 ================= */

@@ -2,9 +2,9 @@
 // entities.js —— 僵尸 / 动物 / 掉落物 / 箭矢 / 实体管理器
 // ============================================================
 import * as THREE from 'three';
-import { ZOMBIE_CFG, ANIMAL_CFG, ZOMBIE_LOOT, PLAN_DROP_CHANCE, ITEMS, GAMEPLAY, WORLD, zombieBudget, BOOKS, HEADSHOT_MUL, ENEMY_CFG, enemyStats, pickJob, TIER_PREFIX, BIOME_CFG, biomeAt, pickTier } from './config.js';
+import { ZOMBIE_CFG, ANIMAL_CFG, ZOMBIE_LOOT, PLAN_DROP_CHANCE, ITEMS, GAMEPLAY, WORLD, zombieBudget, BOOKS, HEADSHOT_MUL, ENEMY_CFG, enemyStats, pickJob, TIER_PREFIX, BIOME_CFG, biomeAt, pickTier, SPECIAL_CFG } from './config.js';
 const JOB_LOOT = ENEMY_CFG.JOB_LOOT;   // E4 职业专属掉落表
-import { buildHumanoid, buildItemCube, buildZombieJob } from './models.js';
+import { buildHumanoid, buildItemCube, buildZombieJob, buildSpecial } from './models.js';
 import { randRange, randInt, clamp } from './utils.js';
 
 const Z_HALF = 0.3, Z_HEIGHT = 1.8;
@@ -67,9 +67,10 @@ function statusTick(e, g, dt, particleY) {
   if (e.slowT > 0) e.slowT -= dt;
   if (e.crippleT > 0) e.crippleT -= dt;
 }
-// 血条颜色：流血红 / 致残黄 / 震慑蓝 / 常态红
+// 血条颜色：流血红 / 致残黄 / 震慑蓝 / 常态红；B4：专属怪常态色 = 所在区 barColor
 const HP_BLEED = 0xd0021b, HP_CRIPPLE = 0xffd54a, HP_SLOW = 0x7ec8ff, HP_NORMAL = 0xff3b30;
 function hpBarColor(e) {
+  if (e.kind && e.biome) return e.bleedT > 0 ? HP_BLEED : e.crippleT > 0 ? HP_CRIPPLE : e.slowT > 0 ? HP_SLOW : (BIOME_CFG[e.biome]?.barColor ?? HP_NORMAL);
   return e.bleedT > 0 ? HP_BLEED : e.crippleT > 0 ? HP_CRIPPLE : e.slowT > 0 ? HP_SLOW : HP_NORMAL;
 }
 
@@ -366,12 +367,13 @@ export class Zombie {
     const g = this.game;
     g.player.addXp(this.cfg.xp);
     g.stats.kills++;
-    // E4：死亡 toast 带大级前缀与职业名（「击杀 疯狂·伐木工 +58 XP」）
-    g.ui.toast(`击杀 ${TIER_PREFIX[this.level] ?? ''}${this.cfg.name} +${this.cfg.xp} XP`, '#ffd54a');
-    // E6：击杀图鉴（15 变体计数，首次击杀 toast「图鉴解锁」；精英计入同职业格）
+    // E4：死亡 toast 带大级前缀与职业名（「击杀 疯狂·伐木工 +58 XP」）；B4：专属怪无大级前缀
+    const pre = this.showTierPrefix === false ? '' : TIER_PREFIX[this.level] ?? '';
+    g.ui.toast(`击杀 ${pre}${this.cfg.name} +${this.cfg.xp} XP`, '#ffd54a');
+    // E6：击杀图鉴（15 变体计数，首次击杀 toast「图鉴解锁」；精英计入同职业格）；B4：专属怪独立 3 格 special_${kind}
     const ency = g.stats.ency ?? (g.stats.ency = {});
-    const ekey = `${this.level}_${this.job}`;
-    if (!ency[ekey]) g.ui.toast(`📖 图鉴解锁：${TIER_PREFIX[this.level] ?? ''}${this.cfg.name}`, '#7fff7f');
+    const ekey = this.encyKey ?? `${this.level}_${this.job}`;
+    if (!ency[ekey]) g.ui.toast(`📖 图鉴解锁：${pre}${this.cfg.name}`, '#7fff7f');
     ency[ekey] = (ency[ekey] ?? 0) + 1;
     // B3：生态区掉落加成——lootMul 乘数量（叠精英 ×2，四舍五入≥1），gearMul 只乘图纸/书/装备概率（防通胀）
     const bcfg = BIOME_CFG[this.biome] ?? BIOME_CFG.grass;
@@ -392,8 +394,8 @@ export class Zombie {
         if (drop) g.entities.spawnDrop(drop.id, Math.max(1, Math.round(drop.n * lootMul * bcfg.lootMul)), this.pos);
       }
     }
-    // B3：专属材料（普通怪 0.35×lootMul——雪地期望 0.7/只；B4 专属怪必掉 ×1）
-    if (bcfg.material && Math.random() < 0.35 * bcfg.lootMul) g.entities.spawnDrop(bcfg.material, 1, this.pos);
+    // B3：专属材料（普通怪 0.35×lootMul——雪地期望 0.7/只；B4 专属怪走自己必掉 ×1，不重复判）
+    if (bcfg.material && !this.kind && Math.random() < 0.35 * bcfg.lootMul) g.entities.spawnDrop(bcfg.material, 1, this.pos);
     // 配方图纸：从尚未学会的图纸中随机掉一张（全学会后不掉）；E4：文员携带文件 ×1.5；B3：×gearMul
     if (Math.random() < PLAN_DROP_CHANCE * (this.job === 'clerk' ? 1.5 : 1) * dropMul * bcfg.gearMul) {
       const pool = Object.entries(ITEMS).filter(([, d]) => d.kind === 'plan' && !(g.unlocked instanceof Set && g.unlocked.has(d.learn)));
@@ -411,9 +413,9 @@ export class Zombie {
     const dx = p.x - this.pos.x, dz = p.z - this.pos.z;
     const dist = Math.hypot(dx, dz);
 
-    // E2：辐射僵尸自体辐射雾（荧光绿粒子上升，0.5-0.9s 一缕）
+    // E2：辐射僵尸自体辐射雾（荧光绿粒子上升，0.5-0.9s 一缕）；B4：专属怪（冰霜狼）不出辐射雾
     this.fogT = (this.fogT ?? 0) - dt;
-    if (this.level >= 3 && this.fogT <= 0) {
+    if (this.level >= 3 && !this.kind && this.fogT <= 0) {
       this.fogT = 0.5 + Math.random() * 0.4;
       spawnParticle(g, this.pos.x, this.pos.y + 1.2, this.pos.z, 0x66ff44, 0.8);
     }
@@ -463,13 +465,15 @@ export class Zombie {
       if (dist > 0.01) {
         moveX = dx / dist; moveZ = dz / dist;
       }
-      // 进入攻击距离后停下（避免冲过头来回穿越玩家）
-      const stop = dist < 1.4;
+      // 进入攻击距离后停下（避免冲过头来回穿越玩家）；B4 沙匪：保持 min-max 距离游走（近则后退）
+      const kd = this.keepDist;
+      const stop = kd ? (dist >= kd.min && dist <= kd.max) : dist < 1.4;
+      const back = kd && dist < kd.min;
       const mm = this.moveMul();   // M2：震慑 ×0.5 / 致残 ×0.6
       const spd = this.cfg.speed * (this.moraleOn ? ENEMY_CFG.SKILLS.morale.spd : 1);   // 🤝 抱团士气加速
       const stun = this.windupStunT > 0 ? 0 : 1;   // ⚠️ 空劈硬直不移动
-      this.vel.x = (stop ? 0 : moveX * spd * mm) * stun;
-      this.vel.z = (stop ? 0 : moveZ * spd * mm) * stun;
+      this.vel.x = (back ? -moveX : stop ? 0 : moveX * spd * mm) * stun;
+      this.vel.z = (back ? -moveZ : stop ? 0 : moveZ * spd * mm) * stun;
       // 攻击
       if (dist < 1.8 && Math.abs(p.y - this.pos.y) < 2 && this.attackCd <= 0 && this.windupT <= 0 && this.windupStunT <= 0) {
         if (this.hasSkill('windup')) {
@@ -487,8 +491,9 @@ export class Zombie {
           else if (tr < 0.55) g.player.addEffect('broken_arm', 40);
           // 扑击动画（E2：以职业体型基准缩放，还原不覆盖体型）
           this.pounce();
-          // E3：命中钩子（🍳锅铲连击/🦠感染采样/🔨破甲锤击）
+          // E3：命中钩子（🍳锅铲连击/🦠感染采样/🔨破甲锤击）；B4：专属怪命中钩（狼寒息）
           this.fireSkills('onAttackHit', { target: g.player });
+          if (this.onHitPlayer) this.onHitPlayer(g.player);
         }
       }
     } else {
@@ -550,6 +555,144 @@ export class Zombie {
   }
 
   dispose() { this.game.scene.remove(this.mesh); }
+}
+
+// ------------------------------------------------------------
+// B4 生态区专属怪（docs/BIOMES-DESIGN.md §7）—— SpecialMob extends Zombie
+// 焦骸自爆 / 沙匪投矛 / 冰霜狼群猎；数值与行为全读 SPECIAL_CFG 数据表
+// 复用 Zombie 血条/掉落/图鉴/击杀链路；图鉴独立 3 格（special_${kind}）
+// ------------------------------------------------------------
+export class SpecialMob extends Zombie {
+  constructor(game, kind, x, y, z, biome) {
+    const scfg = SPECIAL_CFG[kind];
+    super(game, scfg.tierLevel ?? 2, x, y, z, 'common', biome ?? scfg.biome);
+    this.kind = kind;
+    this.scfg = scfg;
+    // 数值覆盖（SPECIAL_CFG 优先）：无精英/无职业减伤/无职业技能——专属怪走自己的技能表
+    this.elite = false;
+    this.cfg = { ...this.cfg, name: scfg.name, hp: scfg.hp, damage: scfg.damage, speed: scfg.speed, detect: scfg.detect, xp: scfg.xp, scale: scfg.scale ?? 1, skills: [], armorPct: 0, icon: scfg.icon };
+    this.hp = scfg.hp;
+    this.maxHp = scfg.hp;
+    this.encyKey = `special_${kind}`;   // 图鉴独立 3 格
+    this.showTierPrefix = false;         // 死亡 toast 不带「疯狂·」大级前缀
+    if (kind === 'dune_raider') { this.keepDist = { min: scfg.throwSpear.min, max: scfg.throwSpear.max }; this.throwCd = 1.2; }
+    if (kind === 'frost_wolf') {
+      this.headH = 0.95;   // M5 头部判定线（四足兽体）
+      // 寒息：命中玩家附加 chill（Zombie.update 命中钩子回调）
+      this.onHitPlayer = p => p.addEffect('chill', scfg.chill.dur);
+    }
+    // 换专属模型（Zombie 构造建的是职业僵尸模型）+ 血条重建挂新 mesh
+    game.scene.remove(this.mesh);
+    this.mesh = buildSpecial(kind, scfg.scale ?? 1);
+    game.scene.add(this.mesh);
+    const barGeo = new THREE.PlaneGeometry(0.9, 0.09);
+    this.hpBar = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+    this.hpBar.position.y = (kind === 'frost_wolf' ? 1.35 : 2.15) * (scfg.scale ?? 1);
+    this.hpBar.visible = false;
+    this.mesh.add(this.hpBar);
+  }
+
+  // 焦骸：引信中免疫（必爆，打不死）
+  takeDamage(dmg, knockDir, opts = null) {
+    if (this.fuseT != null) return;
+    super.takeDamage(dmg, knockDir, opts);
+  }
+
+  // 焦骸自爆引信：1.5s 躯干闪烁 + 地面红圈预警
+  startFuse() {
+    this.fuseT = this.scfg.explode.t;
+    this.aggro = true;
+    const geo = new THREE.RingGeometry(this.scfg.explode.r - 0.4, this.scfg.explode.r, 32);
+    this.fuseRing = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+    this.fuseRing.rotation.x = -Math.PI / 2;
+    this.fuseRing.position.set(this.pos.x, this.pos.y + 0.06, this.pos.z);
+    this.game.scene.add(this.fuseRing);
+  }
+
+  hideFuseRing() {
+    if (this.fuseRing) {
+      this.game.scene.remove(this.fuseRing);
+      this.fuseRing.geometry.dispose(); this.fuseRing.material.dispose();
+      this.fuseRing = null;
+    }
+  }
+
+  // 爆炸结算：橙红粒子 ×24 + 范围 3m 内玩家/怪 30 伤，随后走完整掉落链
+  explode() {
+    const g = this.game;
+    const ex = this.scfg.explode;
+    for (let i = 0; i < ex.particles; i++) {
+      spawnParticle(g, this.pos.x + randRange(-1, 1), this.pos.y + 0.5 + randRange(0, 1.5), this.pos.z + randRange(-1, 1), i % 3 ? 0xff6a1f : 0xffd54a, 0.7);
+    }
+    const p = g.player;
+    if (!p.dead && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < ex.r && Math.abs(p.pos.y - this.pos.y) < ex.r) p.damage(ex.dmg, 'zombie');
+    for (const z of g.entities.zombies) {
+      if (z === this || z.dead) continue;
+      if (Math.hypot(z.pos.x - this.pos.x, z.pos.z - this.pos.z) < ex.r) z.takeDamage(ex.dmg, null, { noAggro: true });
+    }
+    g.sfx?.explode?.();
+    this.exploded = true;
+    this.die();
+  }
+
+  die() {
+    // 焦骸：hp 归零 → 进入自爆引信而非立即死亡（玩家可打死后撤退）
+    if (this.kind === 'charred_husk' && this.fuseT == null && !this.exploded) { this.startFuse(); return; }
+    // 冰霜狼：同伴复仇——剩余狼攻速 ×moraleMul
+    if (this.kind === 'frost_wolf') {
+      for (const z of this.game.entities.zombies) {
+        if (z !== this && z.kind === this.kind && !z.dead) z.attackMul = Math.max(z.attackMul ?? 1, this.scfg.moraleMul);
+      }
+    }
+    super.die();   // Zombie 掉落链（通用/图纸/书/图鉴 special_key）
+    const g = this.game;
+    const matId = BIOME_CFG[this.biome]?.material;
+    if (matId) g.entities.spawnDrop(matId, 1, this.pos);   // B4：专属怪必掉材料 ×1
+    for (const d of this.scfg.drop) if (Math.random() < d.chance) g.entities.spawnDrop(d.id, d.n, this.pos);
+  }
+
+  update(dt) {
+    const g = this.game;
+    // 焦骸引信倒计时（站桩闪烁，不移动不攻击不灼烧）
+    if (this.fuseT != null) {
+      this.fuseT -= dt;
+      if (this.fuseRing) this.fuseRing.position.set(this.pos.x, this.pos.y + 0.06, this.pos.z);
+      const flash = Math.sin(this.fuseT * 21) > 0 ? 0xff6a1f : 0x000000;
+      for (const m of this.materials()) m.emissive.setHex(flash);
+      if (this.fuseT <= 0) { this.hideFuseRing(); this.explode(); }
+      return;
+    }
+    // 沙匪投矛：agro 且 2.5-10m、cd 就绪（弹道可视，可侧闪）
+    if (this.kind === 'dune_raider') {
+      this.throwCd = Math.max(0, this.throwCd - dt);
+      const p = g.player.pos;
+      const d2 = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+      if (this.aggro && this.throwCd <= 0 && d2 <= this.scfg.throwSpear.max && d2 >= 2.5 && Math.abs(p.y - this.pos.y) < 3 && !g.player.dead) {
+        this.throwCd = this.scfg.throwSpear.cd;
+        const from = new THREE.Vector3(this.pos.x, this.pos.y + 1.3, this.pos.z);
+        const vel = new THREE.Vector3(p.x - from.x, p.y + 1.0 - from.y, p.z - from.z).normalize().multiplyScalar(16);
+        vel.y += 3.5;   // 抛物补偿（8m 飞行重力下 ≈ 抵消下坠，瞄准点即命中点）
+        g.entities.spawnProjectile('arrow', from, vel, this.scfg.throwSpear.dmg, { hostile: true });
+        g.sfx?.shoot?.();
+      }
+    }
+    super.update(dt);
+    // 冰霜狼四腿摆动（Zombie.update 只摆 legL/legR 前腿对）
+    if (this.kind === 'frost_wolf' && this.mesh.legL2) {
+      const moving = Math.abs(this.vel.x) > 0.05 || Math.abs(this.vel.z) > 0.05;
+      this.walkPhase = (this.walkPhase ?? 0) + (moving ? dt * 10 : 0);
+      const s = moving ? Math.sin(this.walkPhase) : 0;
+      this.mesh.legL.rotation.x = s * 0.8;
+      this.mesh.legR.rotation.x = -s * 0.8;
+      this.mesh.legL2.rotation.x = -s * 0.8;
+      this.mesh.legR2.rotation.x = s * 0.8;
+    }
+  }
+
+  dispose() {
+    this.hideFuseRing();
+    super.dispose();
+  }
 }
 
 // ------------------------------------------------------------
@@ -760,13 +903,14 @@ export class DropItem {
 // 箭矢 / 弩箭
 // ------------------------------------------------------------
 export class Projectile {
-  // opts：M5 远程武器信息 { cls, lv, mat, itemId }（旧调用 null → 纯基础弹道）
+  // opts：M5 远程武器信息 { cls, lv, mat, itemId }（旧调用 null → 纯基础弹道）；B4：hostile = 敌对弹道（沙匪投矛，命中玩家）
   constructor(game, itemId, pos, vel, damage, opts = null) {
     this.game = game;
     this.itemId = itemId;
     this.pos = pos.clone();
     this.vel = vel.clone();
     this.damage = damage;
+    this.hostile = opts?.hostile ?? false;
     this.wcls = opts?.cls ?? null;   // 弓/弩类别（特技判定）
     this.wlv = opts?.lv ?? 0;        // 武器级别（流血强度）
     this.bleedMul = opts?.bleedMul ?? 0;   // M7 放血：流血 dps +25%
@@ -807,7 +951,19 @@ export class Projectile {
     const hit = g.world.raycast(this.pos, this.vel, this.vel.length() * dt + 0.1);
     if (hit) { this.stuck = 3; this.updateMesh(); return; }
 
-    // 命中实体
+    // 命中实体；B4：敌对弹道（沙匪投矛）命中玩家
+    if (this.hostile) {
+      const p = g.player;
+      if (!p.dead) {
+        const c = new THREE.Vector3(p.pos.x, p.pos.y + 0.9, p.pos.z);
+        if (c.distanceTo(next) < 0.8) {
+          p.damage(this.damage, 'zombie');
+          g.ui.toast(`🏹 被投矛命中！-${Math.round(this.damage)}`, '#ff9d5c');
+          this.dead = true;
+          return;
+        }
+      }
+    }
     const targets = [...g.entities.zombies, ...g.entities.animals];
     for (const e of targets) {
       if (e.dead) continue;
@@ -876,6 +1032,31 @@ export class EntityManager {
     return null;
   }
 
+  // B4：专属怪生成——落点强制本区（16 tries 采样）；frost_wolf 成对生成；返回实例或 null 供测试断言
+  spawnSpecial(kind, biome) {
+    const g = this.game;
+    for (let t = 0; t < 16; t++) {
+      const pos = this.surfaceSpawnPos(ZOMBIE_CFG.MIN_DIST, ZOMBIE_CFG.MAX_DIST);
+      if (!pos || biomeAt(pos.x, pos.z) !== biome) continue;
+      const m = new SpecialMob(g, kind, pos.x, pos.y, pos.z, biome);
+      this.zombies.push(m);
+      if (SPECIAL_CFG[kind].pack) {   // 群猎：成对——以第一只为锚 3-7m 环内采样同区落点
+        for (let t2 = 0; t2 < 8; t2++) {
+          const a = randRange(0, Math.PI * 2), d = randRange(3, 7);
+          const x2 = clamp(Math.floor(pos.x + Math.cos(a) * d), 2, WORLD.SIZE - 3);
+          const z2 = clamp(Math.floor(pos.z + Math.sin(a) * d), 2, WORLD.SIZE - 3);
+          const y2 = g.world.surfaceY(x2, z2);
+          if (y2 <= 1 || g.world.getBlock(x2, y2 - 1, z2) === 11 /* WATER */) continue;
+          if (biomeAt(x2 + 0.5, z2 + 0.5) !== biome) continue;
+          this.zombies.push(new SpecialMob(g, kind, x2 + 0.5, y2, z2 + 0.5, biome));
+          break;
+        }
+      }
+      return m;
+    }
+    return null;
+  }
+
   // E1：job 缺省按天数/昼夜自动抽职业；B2：level/biome 缺省按落点生态区 tierP 轮盘（返回 Zombie 或 null 供测试断言）
   spawnZombie(level = null, job = null, biome = null) {
     const g = this.game;
@@ -926,9 +1107,13 @@ export class EntityManager {
         g.ui?.toast('⚠️ 新手保护期结束！僵尸开始出没，夜间更多——记得做武器护甲！火烧地/沙漠/雪地也已苏醒，危险与收益并存！');
       }
       // B2：同屏上限按玩家所在区修正（desert +1 / snow +2）；TIER 改由区内 tierP 轮盘决定
+      // B4：专属怪份额 12%——玩家所在区有专属怪且非保护期时，12% 概率刷本区专属怪（计入同一上限）
       const pb = biomeAt(g.player.pos.x, g.player.pos.z);
       if (budget && this.zombies.length < budget.max + (BIOME_CFG[pb]?.maxAdd ?? 0)) {
-        this.spawnZombie();
+        const sk = pb !== 'grass' && g.day > ZOMBIE_CFG.PROTECT_DAYS && Math.random() < 0.12
+          ? Object.keys(SPECIAL_CFG).find(k => SPECIAL_CFG[k].biome === pb) : null;
+        if (sk) this.spawnSpecial(sk, pb);
+        else this.spawnZombie();
       }
     }
 

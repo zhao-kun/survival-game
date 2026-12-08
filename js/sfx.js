@@ -147,6 +147,14 @@ export class Sfx {
     });
   }
 
+  explode() {   // B4 焦骸自爆：低沉轰鸣（下滑锯齿 + 低频噪声）
+    this.play('explode', () => {
+      this._tone('sawtooth', 110, 28, 0.5, 0.55);
+      this._burst(0.3, 0.6, 'lowpass', 400);
+      this._tone('sine', 60, 24, 0.6, 0.4, 0.02);
+    });
+  }
+
   hurt() {   // 玩家受伤：下滑锯齿
     this.play('hurt', () => { this._tone('sawtooth', 320, 130, 0.18, 0.4); this._burst(0.1, 0.25, 'lowpass', 400); });
   }

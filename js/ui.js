@@ -1,7 +1,7 @@
 // ============================================================
 // ui.js —— HUD / 背包 / 合成 / 技能树 / 提示 / 死亡界面
 // ============================================================
-import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt } from './config.js';
+import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt, SPECIAL_CFG } from './config.js';
 import { EQUIP_SLOTS } from './player.js';
 import { STATION_RECIPES, FUEL } from './stations.js';
 
@@ -23,7 +23,7 @@ export class UI {
       craftBar: $('craft-bar'), craftIcon: $('craft-icon'), craftLabel: $('craft-label'),
       craftFill: $('craft-fill'), craftRemain: $('craft-remain'),
       xpBar: $('xp-bar'), xpText: $('xp-text'), hotbar: $('hotbar'), toasts: $('toasts'),
-      vignette: $('damage-vignette'), warning: $('zombie-warning'), hurtFloat: $('hurt-float-layer'), tip: $('tooltip'),
+      vignette: $('damage-vignette'), chillVignette: $('chill-vignette'), warning: $('zombie-warning'), hurtFloat: $('hurt-float-layer'), tip: $('tooltip'),
       panelInv: $('panel-inventory'), invGrid: $('inv-grid'), craftList: $('craft-list'),
       panelPack: $('panel-backpack'), packGrid: $('pack-grid'), bar2Grid: $('bar2-grid'),
       equipGrid: $('equip-grid'), equipStats: $('equip-stats'),
@@ -430,14 +430,16 @@ export class UI {
       m.moraleOn ? '💪' : '', m.windupT > 0 ? '⚠️' : '', m.aimT > 0 ? '🔫' : '', m.armorPct > 0 ? '🛡' : '',
     ].join('') : '';
     const tier = m?.level ?? m?.tier ?? 1;
-    const sig = t ? `${t.name}|${t.hp}|${t.maxHp}|${sk}|${tier}` : null;
+    const bc = m?.kind ? (BIOME_CFG[m.biome]?.css ?? null) : null;   // B4：专属怪名牌/填色 = 区色（普通怪保持大级色）
+    const sig = t ? `${t.name}|${t.hp}|${t.maxHp}|${sk}|${tier}|${bc ?? ''}` : null;
     if (sig === this.mobHudSig) return;
     this.mobHudSig = sig;
     if (!t) { this.el.mobHud.classList.add('hidden'); return; }
     this.el.mobHud.classList.remove('hidden');
     this.el.mobName.textContent = t.name;
-    this.el.mobName.style.color = TIER_COLOR[tier] ?? '#ffffff';   // 大级色：一般白/疯狂橙/辐射绿
+    this.el.mobName.style.color = bc ?? (TIER_COLOR[tier] ?? '#ffffff');   // B4：专属怪名牌色 = 区色，其余大级色
     this.el.mobFill.style.width = `${(t.maxHp > 0 ? t.hp / t.maxHp : 0) * 100}%`;
+    if (this.el.mobFill.dataset.bc !== (bc ?? '')) { this.el.mobFill.style.background = bc ?? ''; this.el.mobFill.dataset.bc = bc ?? ''; }
     this.el.mobText.textContent = `${t.hp} / ${t.maxHp}`;
     this.el.mobSkills.textContent = sk;
   }
@@ -452,6 +454,12 @@ export class UI {
         const n = ency[`${tier}_${job}`] ?? 0;
         rows.push(`<div class="ency-cell${n ? '' : ' locked'}"><div class="ency-icon">${J.icon}</div><div>${J.name}</div><div class="ency-count">${n ? `×${n}` : '？'}</div></div>`);
       }
+    }
+    // B4：专属怪 3 格（special_${kind}）
+    rows.push('<div class="ency-row">专属怪</div>');
+    for (const [k, S] of Object.entries(SPECIAL_CFG)) {
+      const n = ency[`special_${k}`] ?? 0;
+      rows.push(`<div class="ency-cell${n ? '' : ' locked'}"><div class="ency-icon">${S.icon}</div><div>${S.name}</div><div class="ency-count">${n ? `×${n}` : '？'}</div></div>`);
     }
     this.el.encyGrid.innerHTML = rows.join('');
   }
@@ -532,6 +540,14 @@ export class UI {
       this.el.vignette.style.opacity = this.vignetteOpacity;
     } else if (this.el.vignette.style.opacity !== '0') {
       this.el.vignette.style.opacity = '0';
+    }
+
+    // B4：寒息淡蓝 vignette（冰霜狼命中附加 chill）
+    const chill = g.player.effects?.some(e => e.id === 'chill');
+    const cv = this.el.chillVignette;
+    if (cv) {
+      const want = chill ? '0.5' : '0';
+      if (cv.style.opacity !== want) cv.style.opacity = want;
     }
 
     // 面板定期刷新
