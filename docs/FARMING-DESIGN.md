@@ -116,15 +116,15 @@
 
 > 状态：⬜ 未开始 ｜ 🔄 进行中 ｜ ✅ 完成（含测试套结果）
 
-### F1 开垦与土地（状态 ⬜）
-- [ ] F1-T1 方块 FARMLAND=20 + 纹理 painter + BLOCK_DEF（smoke 19→20 方块同步）
-- [ ] F1-T2 wood_hoe/iron_hoe 物品+配方+**耐久机制**（slot.dur、损坏清空、tooltip 耐久条）
-- [ ] F1-T3 开垦交互（useOrPlace hoe 分支：替换/拒绝/重复判定+hunger 0.5+粒子音效）
-- [ ] F1-T4 farmMap 数据 + 蒸发 tick（0.5s 批量）+ 湿润 overlay 变色
-- [ ] F1-T5 浇水交互（glass_cup→moisture+30→空杯）
-- [ ] F1-T6 天气系统（每天 6:00 roll 25%、雨天 moisture=100、🌧 徽章+vignette+雨声、weatherSeed 存档）
-- [ ] F1-T7 耕地 tooltip（💧/★ 值）
-- [ ] F1-T8 测试套 farming-land.mjs（预计 12 断言：开垦成功/拒绝/重复/hunger/耐久损坏/蒸发/浇水/雨天/tooltip）
+### F1 开垦与土地（状态 ✅ 完成——farming-land.mjs 15/15 三连过；实际 15 断言超预估 12）
+- [x] F1-T1 方块 FARMLAND=20 + 纹理 painter + BLOCK_DEF（smoke 19→20 方块同步）
+- [x] F1-T2 wood_hoe/iron_hoe 物品+配方+**耐久机制**（slot.dur、损坏清空、tooltip 耐久条）
+- [x] F1-T3 开垦交互（useOrPlace hoe 分支：替换/拒绝/重复判定+hunger 0.5+粒子音效）
+- [x] F1-T4 farmMap 数据 + 蒸发 tick（0.5s 批量）+ 湿润 overlay 变色
+- [x] F1-T5 浇水交互（glass_cup→moisture+30→空杯）
+- [x] F1-T6 天气系统（每天 6:00 roll 25%、雨天 moisture=100、🌧 徽章+vignette+雨声、weatherSeed 存档）
+- [x] F1-T7 耕地 tooltip（💧/★ 值）
+- [x] F1-T8 测试套 farming-land.mjs（预计 12 断言：开垦成功/拒绝/重复/hunger/耐久损坏/蒸发/浇水/雨天/tooltip）
 
 ### F2 种子与作物（状态 ⬜）
 - [ ] F2-T1 CROPS 表 + BIOME_CFG.growMul 区修正字段
@@ -162,7 +162,7 @@
 
 ## 9. 出口标准（对齐 REQ §5 AC）
 
-- [ ] AC-1 锄头开垦（草地/泥土/焦土→耕地；沙漠/雪地拒绝；重复不消耗；耐久+hunger）
+- [x] AC-1 锄头开垦（草地/泥土/焦土→耕地；沙漠/雪地拒绝；重复不消耗；耐久+hunger）
 - [ ] AC-2 湿润度/肥力（蒸发/雨天回满/浇水+30/收获-25/施肥+40/低速阈值）
 - [ ] AC-3 4 阶段生长（推进/暂停/仅成熟可采/区修正）
 - [ ] AC-4 采摘返还（0/1/2/3 级→1%/34%/67%/100% 统计；+15% 独立叠加）

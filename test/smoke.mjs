@@ -13,7 +13,7 @@ const check = (cond, msg) => { if (!cond) { fails++; console.error('✗', msg); 
 for (const b of Object.values(BLOCKS)) {
   if (b.drop && !ITEMS[b.drop] && b.drop !== null) check(false, `方块掉落物未定义: ${b.drop}`);
 }
-check(Object.keys(BLOCKS).length === 19, '19 种方块已定义（B1 生态区 +ASH/EMBER/SNOW）');
+check(Object.keys(BLOCKS).length === 20, '20 种方块已定义（B1 生态区 +ASH/EMBER/SNOW + F1 FARMLAND）');
 for (const r of RECIPES) {
   if (!ITEMS[r.out]) check(false, `配方产物未定义: ${r.out}`);
   for (const id of Object.keys(r.cost)) if (!ITEMS[id]) check(false, `配方材料未定义: ${id}`);

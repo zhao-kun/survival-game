@@ -1,7 +1,7 @@
 // ============================================================
 // ui.js —— HUD / 背包 / 合成 / 技能树 / 提示 / 死亡界面
 // ============================================================
-import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt, SPECIAL_CFG } from './config.js';
+import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt, SPECIAL_CFG, GAMEPLAY } from './config.js';
 import { EQUIP_SLOTS } from './player.js';
 import { STATION_RECIPES, FUEL } from './stations.js';
 
@@ -23,7 +23,7 @@ export class UI {
       craftBar: $('craft-bar'), craftIcon: $('craft-icon'), craftLabel: $('craft-label'),
       craftFill: $('craft-fill'), craftRemain: $('craft-remain'),
       xpBar: $('xp-bar'), xpText: $('xp-text'), hotbar: $('hotbar'), toasts: $('toasts'),
-      vignette: $('damage-vignette'), chillVignette: $('chill-vignette'), warning: $('zombie-warning'), hurtFloat: $('hurt-float-layer'), tip: $('tooltip'),
+      vignette: $('damage-vignette'), chillVignette: $('chill-vignette'), rainVignette: $('rain-vignette'), farmTip: $('farm-tip'), warning: $('zombie-warning'), hurtFloat: $('hurt-float-layer'), tip: $('tooltip'),
       panelInv: $('panel-inventory'), invGrid: $('inv-grid'), craftList: $('craft-list'),
       panelPack: $('panel-backpack'), packGrid: $('pack-grid'), bar2Grid: $('bar2-grid'),
       equipGrid: $('equip-grid'), equipStats: $('equip-stats'),
@@ -370,6 +370,7 @@ export class UI {
     const kind = it.block ? (BLOCK_CN[it.block] ?? '可放置方块') : (KIND_CN[it.kind] ?? (it.food ? '消耗品' : '物品'));
     let stats = '';
     if (it.damage) stats += `<div class="t-row">⚔️ 伤害 <b>${it.damage}</b>${it.rate ? ` · 攻击间隔 ${it.rate}s` : ''}</div>`;
+    if (it.dur) stats += `<div class="t-row">🔨 耐久 <b>${it.dur}</b> 次</div>`;   // F1：锄头耐久
     if (it.ammo) stats += `<div class="t-row">🏹 弹药：${it.ammo === 'arrow' ? '箭矢' : '弩箭'}</div>`;
     if (it.armor) stats += `<div class="t-row">🛡 护甲值 <b>${it.armor}</b>（受伤 -${Math.round(it.armor / (it.armor + 30) * 100)}%）</div>`;
     if (it.pack) stats += `<div class="t-row">🎒 背包格数 <b>+${it.pack}</b></div>`;
@@ -527,7 +528,23 @@ export class UI {
     const protect = g.day <= ZOMBIE_CFG.PROTECT_DAYS
       ? ` · 🛡️ 新手保护 ${g.day}/${ZOMBIE_CFG.PROTECT_DAYS}` : '';
     const bcn = this._biome ? BIOME_CFG[this._biome] : null;   // B2：区徽章（切区时 _biome 已更新）
-    this.el.time.textContent = `${g.isNight ? '🌙' : '☀️'} 第 ${g.day} 天 · ${hh}:${mm}${protect}${bcn ? ` · ${bcn.icon} ${bcn.name}` : ''}`;
+    this.el.time.textContent = `${g.isNight ? '🌙' : (g.farming?.weather === 'rain' ? '🌧' : '☀️')} 第 ${g.day} 天 · ${hh}:${mm}${protect}${bcn ? ` · ${bcn.icon} ${bcn.name}` : ''}`;
+    // F1：雨幕氛围（css transition 1.2s 淡入淡出）
+    const rainOn = g.farming?.weather === 'rain';
+    if (this._rainOn !== rainOn) { this._rainOn = rainOn; this.el.rainVignette.style.opacity = rainOn ? '0.85' : '0'; }
+    // F1：耕地信息提示（准星对准耕地时显示，0.25s 间隔 raycast）
+    this._farmAcc = (this._farmAcc ?? 0) + dt;
+    if (this._farmAcc >= 0.25) {
+      this._farmAcc = 0;
+      const eye = g.player.eyePos, look = g.player.lookDir();
+      const hit = g.world.raycast(eye, look, GAMEPLAY.REACH, true);
+      const f = hit && hit.id === BLOCK.FARMLAND ? g.farming?.farmAt(hit.x, hit.z) : null;
+      if (f) {
+        const m = Math.round(f.moisture), fe = Math.round(f.fertility);
+        this.el.farmTip.textContent = `🌱 耕地 · 💧${m}${m < 20 ? '（干旱！生长暂停）' : ''} · ★${fe}${fe < 25 ? '（肥力不足，生长减速）' : ''}`;
+        this.el.farmTip.style.display = 'block';
+      } else this.el.farmTip.style.display = 'none';
+    }
 
     // 危险预警（感知）
     const zd = g.entities.nearestZombieDist();

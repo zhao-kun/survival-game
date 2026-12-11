@@ -174,6 +174,15 @@ function makeCanvasTexture(meta) {
       for (let x = 0; x < S; x++) if (Math.random() < 0.25) px(x, S - 1 - ((Math.random() * 2) | 0), 0.78);
       break;
     }
+    case 'farmland': {   // F1 耕地：深褐底 + 横向犁沟条纹 + 土粒噪点
+      ctx.fillStyle = shade(rgb, 1); ctx.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y++) {
+        if (y % 6 < 2) { ctx.fillStyle = shade(rgb, 0.62); ctx.fillRect(0, y, S, 1); }   // 犁沟暗纹
+        else if (y % 6 < 3) { ctx.fillStyle = shade(rgb, 1.18); ctx.fillRect(0, y, S, 1); } // 垄脊亮纹
+      }
+      for (let i = 0; i < 140; i++) px((Math.random() * S) | 0, (Math.random() * S) | 0, 0.72 + Math.random() * 0.5);
+      break;
+    }
     case 'log': {
       for (let x = 0; x < S; x++) {
         const f = 0.8 + 0.35 * Math.abs(Math.sin(x * 0.9 + 1));

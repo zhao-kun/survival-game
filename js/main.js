@@ -15,6 +15,7 @@ import { Input } from './input.js';
 import { UI } from './ui.js';
 import { SaveManager } from './save.js';
 import { StationManager } from './stations.js';
+import { Farming } from './farming.js';
 
 const SKY_DAY = new THREE.Color(0x87ceeb);
 const SKY_NIGHT = new THREE.Color(0x0a0e1a);
@@ -59,6 +60,7 @@ class Game {
     this.crafting = new Crafting(this);
     this.unlocked = new Set();   // 已学会的配方图纸（plan 组 id）
     this.stations = new StationManager(this);
+    this.farming = new Farming(this);   // F1 耕种系统
     this.sfx = new Sfx(this);
     this.entities = new EntityManager(this);
     this.combat = new Combat(this);
@@ -191,6 +193,7 @@ class Game {
   updateSky() {
     this.timeOfDay = (this.elapsed / WORLD.DAY_LENGTH) % 1;
     this.day = Math.floor(this.elapsed / WORLD.DAY_LENGTH) + 1;
+    // （天气 roll 由 farming.update 内天切换检测驱动，无需在此处理）
     const sunAngle = this.timeOfDay * Math.PI * 2;
     const sunH = Math.sin(sunAngle);                     // 太阳高度
     this.isNight = sunH < -0.08;
@@ -223,6 +226,7 @@ class Game {
       this.combat.update(dt);
       this.crafting.update(dt);
       this.stations.update(dt);
+      this.farming.update(dt);   // F1：蒸发/雨天回满/天切换 roll
       this.saves.update(dt);
       this.ui.update(dt);
     } else if (this.state === 'menu') {

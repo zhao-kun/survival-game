@@ -93,6 +93,8 @@ body { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif
 /* 受伤 / 僵尸警告 */
 #damage-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(180,0,0,.55) 100%); }
 #chill-vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(120,180,255,.5) 100%); transition: opacity .3s; pointer-events: none; }   /* B4 冰霜狼寒息 */
+#rain-vignette { position: absolute; inset: 0; opacity: 0; background: linear-gradient(180deg, rgba(90,130,200,.28), rgba(70,110,180,.12) 60%, transparent); transition: opacity 1.2s; pointer-events: none; }   /* F1 雨天氛围 */
+#farm-tip { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); padding: 4px 10px; background: rgba(0,0,0,.55); border: 1px solid #333; border-radius: 4px; font-size: 13px; color: #c8e6a0; display: none; text-shadow: 1px 1px 0 #000; pointer-events: none; }   /* F1 耕地信息提示 */
 #zombie-warning { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 70%, rgba(120,0,0,.5) 100%); }
 
 /* ================= 准星目标怪物血量 ================= */

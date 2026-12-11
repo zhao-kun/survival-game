@@ -331,6 +331,59 @@ export class Combat {
       return;
     }
 
+    // F1 耕种：锄头开垦（草地/泥土/焦土 → 耕地，耗耐久+饥饿）
+    if (item.kind === 'tool' && item.tool === 'hoe') {
+      const eye = p.eyePos, look = p.lookDir();
+      const hit = g.world.raycast(eye, look, GAMEPLAY.REACH, true);
+      if (!hit) return;
+      const b = hit.id;
+      if (b === BLOCK.FARMLAND) { g.ui.toast('这里已经是耕地了', '#8a5a33'); return; }
+      const tillable = b === BLOCK.GRASS || b === BLOCK.DIRT || b === BLOCK.ASH;
+      if (!tillable) {
+        const why = b === BLOCK.SAND ? '沙地太松软，无法开垦（用种植箱）'
+          : b === BLOCK.SNOW ? '冻土太坚硬，无法开垦（用种植箱）'
+          : b === BLOCK.EMBER ? '余烬烫手，无法开垦'
+          : '这里无法开垦（只有草地/泥土/焦土可垦）';
+        g.ui.toast(why, '#d96a3a');
+        return;
+      }
+      if (p.hunger < 5) { g.ui.toast('太饿了，没力气开垦（先吃点东西）', '#ff9d5c'); return; }
+      // 耐久：懒初始化 item.dur，耗尽损坏清空
+      const sel = g.inventory.selected;
+      const slot = g.inventory.slots[sel];
+      const left = slot.dur ?? item.dur;
+      if (left <= 1) {
+        g.inventory.slots[sel] = null;
+        g.ui.toast('锄头哐当一声损坏了！', '#ff7b6b');
+        g.sfx?.hurt?.();
+        return;
+      }
+      slot.dur = left - 1;
+      g.world.setBlock(hit.x, hit.y, hit.z, BLOCK.FARMLAND);
+      g.farming.till(hit.x, hit.z);
+      p.hunger = Math.max(0, p.hunger - 0.5);
+      for (let i = 0; i < 6; i++) spawnParticle(g, hit.x + 0.5, hit.y + 1.1, hit.z + 0.5, 0x8a5a33, 0.4);
+      g.sfx?.place();
+      g.ui.toast(`开垦出一块耕地（锄头耐久 ${slot.dur}/${item.dur}）`, '#8a5a33');
+      p.addXp(2);
+      return;
+    }
+
+    // F1 耕种：杯/瓶装水对耕地浇水（+30 湿润度，消耗水，返空杯/瓶）
+    if (item.kind === 'drink' && (itemId === 'cup_dirty' || itemId === 'cup_clean' || itemId === 'bottle_dirty' || itemId === 'bottle_clean')) {
+      const eye = p.eyePos, look = p.lookDir();
+      const hit = g.world.raycast(eye, look, GAMEPLAY.REACH, true);
+      if (hit && hit.id === BLOCK.FARMLAND && g.farming.farmAt(hit.x, hit.z)) {
+        g.farming.water(hit.x, hit.z, 30);
+        const back = itemId.startsWith('cup') ? 'glass_cup' : 'bottle_empty';
+        g.inventory.consumeSelected(1);
+        g.inventory.add(back, 1);
+        g.sfx?.splash();
+        g.ui.toast('浇了一杯水（耕地 💧+30）', '#6fc3ff');
+        return;
+      }
+    }
+
     // 放置方块
     if (item.block != null) {
       const eye = p.eyePos, look = p.lookDir();

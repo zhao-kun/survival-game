@@ -30,11 +30,12 @@ export function serializeGame(game, userId) {
     mastery: game.mastery?.serialize() ?? null,   // M3：武器熟练度（技能书）
     flags: { ...(game.flags ?? {}) },   // M6 材质门槛
     inv: {
-      slots: inv.slots.map(s => (s ? { id: s.id, count: s.count } : null)),
+      slots: inv.slots.map(s => (s ? { id: s.id, count: s.count, ...(s.dur != null ? { dur: s.dur } : {}) } : null)),   // F1：锄头耐久
       size: inv.slots.length,
       hotbarSize: inv.hotbarSize,
       selected: inv.selected,
     },
+    farm: game.farming?.serialize() ?? null,   // F1：耕地/天气
     blocks: [...(game.world.modified ?? [])].map(k => [k, game.world.blocks.get(k) ?? 0]),
     stations: game.stations?.serialize() ?? [],
     unlocked: game.unlocked instanceof Set ? [...game.unlocked] : [],   // 已学会的图纸配方组
@@ -74,12 +75,13 @@ export function applySaveData(game, data) {
   game.skills.lv = { ...(data.skills?.lv ?? {}) };
   game.skills.recompute();
   game.mastery?.load(data.mastery);   // M3：熟练度恢复（旧档无此字段保持全 0）
+  game.farming?.apply(data.farm);   // F1：耕地/天气恢复（旧档无此字段回退空表）
   if (data.flags) Object.assign(game.flags ?? (game.flags = {}), data.flags);   // M6
 
   // 物品栏 / 装备 / 容量
   if (data.inv) {
     inv.resize(Math.max(inv.hotbarSize, data.inv.size ?? inv.slots.length));
-    inv.slots = data.inv.slots.map(s => (s ? { id: s.id, count: s.count } : null));
+    inv.slots = data.inv.slots.map(s => (s ? { id: s.id, count: s.count, ...(s.dur != null ? { dur: s.dur } : {}) } : null));   // F1：耐久
     if (data.inv.hotbarSize != null) inv.hotbarSize = data.inv.hotbarSize;
     inv.selected = Math.min(data.inv.selected ?? 0, inv.slots.length - 1);
     inv._changed?.();

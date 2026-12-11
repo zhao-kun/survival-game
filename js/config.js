@@ -85,6 +85,7 @@ export const BLOCK = {
   LOG: 6, LEAVES: 7, PLANK: 8, IRON_ORE: 9, COAL_ORE: 10,
   WATER: 11, CAMPFIRE: 12, FURNACE: 13, GLASS: 14, WORKBENCH: 15,
   ASH: 16, EMBER: 17, SNOW: 18,   // B1 生态区方块：焦土/余烬（自发光）/雪
+  FARMLAND: 20,                   // F1 耕种：耕地（锄头开垦产物，承载湿润度/肥力）
 };
 
 // hardness：徒手采集所需秒数（配合工具会加速）；needsTool：必须用对应工具
@@ -110,6 +111,7 @@ export const BLOCKS = {
   [BLOCK.ASH]:     { name: '焦土',   color: 0x5a3a28, texture: 'ash',   solid: true,  hardness: 0.7, tool: 'shovel', drop: 'ash',   xp: 3 },
   [BLOCK.EMBER]:   { name: '余烬',   color: 0xd96a2f, texture: 'ember', solid: true,  hardness: 0.9, tool: 'shovel', drop: 'ember', xp: 3, emissive: 0xff6a1f },
   [BLOCK.SNOW]:    { name: '雪块',   color: 0xe8f0f8, texture: 'snow',  solid: true,  hardness: 0.5, tool: 'shovel', drop: 'snow',  xp: 3 },
+  [BLOCK.FARMLAND]:{ name: '耕地',   color: 0x5a3f28, texture: 'farmland', solid: true, hardness: 0.6, tool: 'shovel', drop: 'dirt', xp: 2 },  // F1：犁沟纹理；湿润变色由 farming overlay 控制
 };
 
 // ---------- 武器/工具品级 ----------
@@ -332,13 +334,16 @@ const TOOLS = [
   { key: 'pickaxe', cn: '镐', icon: '镐', tool: 'pickaxe' },
   { key: 'axe',     cn: '斧', icon: '斧', tool: 'axe' },
   { key: 'shovel',  cn: '铲', icon: '铲', tool: 'shovel' },
+  { key: 'hoe',     cn: '锄', icon: '锄', tool: 'hoe' },   // F1 耕种：开垦工具（首次引入耐久）
 ];
+const HOE_DUR = { wood: 32, iron: 128, steel: 512 };   // 仅锄头带耐久（其余工具无耐久现状不变）
 for (const t0 of TOOLS) {
   for (const [tier, t] of Object.entries(TIER)) {
     ITEMS[`${tier}_${t0.key}`] = {
       name: t.name + t0.cn, icon: t0.icon, color: t.color, css: t.css,
       kind: 'tool', stack: 1, tier, tool: t0.tool,
       power: t.power, damage: 2, rate: 0.8,
+      ...(t0.key === 'hoe' ? { dur: HOE_DUR[tier], desc: '对草地/泥土/焦土右键开垦耕地' } : {}),
     };
   }
 }
@@ -360,6 +365,7 @@ export const RECIPES = [
   { out: 'wood_pickaxe', n: 1, cost: { plank: 3, stick: 2 } },
   { out: 'wood_axe',     n: 1, cost: { plank: 3, stick: 2 } },
   { out: 'wood_shovel',  n: 1, cost: { plank: 1, stick: 2 } },
+  { out: 'wood_hoe',     n: 1, cost: { plank: 2, stick: 2 } },   // F1 耕种：开垦工具
   // 木级武器
   { out: 'wood_hammer', n: 1, cost: { plank: 3, stick: 2 } },
   { out: 'wood_club',   n: 1, cost: { plank: 2, stick: 1 } },
@@ -377,6 +383,7 @@ export const RECIPES = [
   { out: 'iron_pickaxe', n: 1, cost: { iron_ingot: 3, stick: 2 } },
   { out: 'iron_axe',     n: 1, cost: { iron_ingot: 3, stick: 2 } },
   { out: 'iron_shovel',  n: 1, cost: { iron_ingot: 1, stick: 2 } },
+  { out: 'iron_hoe',     n: 1, cost: { iron_ingot: 2, stick: 2 } },   // F1 耕种：铁锄（耐久 128）
   // 工作台系统：基础手工（线/工作台本体）
   { out: 'thread',    n: 1, cost: { fiber: 2 } },
   { out: 'workbench', n: 1, cost: { plank: 4, stone: 2, stick: 2 } },

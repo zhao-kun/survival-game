@@ -171,6 +171,13 @@ export class Sfx {
     this.play('splash', () => { this._burst(0.22, 0.45, 'bandpass', 850, 2); this._tone('sine', 420, 180, 0.16, 0.2); });
   }
 
+  rain() {   // F1 天气：落雨（长噪声底 + 稀疏雨滴嗒嗒）
+    this.play('rain', () => {
+      this._burst(1.6, 0.24, 'lowpass', 750, 1);
+      for (let i = 0; i < 5; i++) this._burst(0.03, 0.18, 'bandpass', 1400 + Math.random() * 900, 3);
+    });
+  }
+
   craft() {   // 制作/合成完成：叮铃
     this.play('craft', () => { this._tone('sine', 660, 665, 0.08, 0.38); this._tone('sine', 990, 995, 0.12, 0.38, 0.08); });
   }
