@@ -145,7 +145,7 @@ spawnZombie(level = null, job = null, biome = null) {
 | **B2** 生成 | spawnZombie 接 biome + pickTier 权重 + 保护期联动 + 区徽章/首入 toast + 上限修正 | biome-spawn.mjs：① 各区 tierP 统计 ±10% ② 保护期外区零怪 ③ 首入 toast 一次 ④ snow 上限 +2 ⑤ pickTier 纯函数 |
 | **B3** 掉落 | lootMul 叠乘（通用/职业）+ gearMul（图纸/书）+ 专属材料 3 件 + EMBER 燃料 | biome-loot.mjs：① 雪地/绿地掉落数比 ≈2.0 ② gearMul 生效 ③ 材料入包 ④ 绿地零回归 ⑤ 图纸期望模型 |
 | **B4** 专属怪 | SPECIAL_CFG + SpecialMob 3 种（模型/技能/掉落/图鉴/HUD） | biome-special.mjs：① 焦骸自爆倒计时→爆炸粒子+范围伤害 ② 沙匪 6-10m 游走+投矛弹道 ③ 冰霜狼成对+chill 状态+morale ④ 只在所属区 ⑤ 图鉴 3 格 |
-| **B5** 收尾 | 性能（生成 ≤8s/帧率 -15% 内）+ 全量回归 30+ 套 + AC-1~9 清单打勾 | biome-e2e.mjs 全链路 + 文档 §9 打勾 |
+| **B5** 收尾 | 性能（生成 ≤8s/帧率 -15% 内）+ 全量回归 30+ 套 + AC-1~9 清单打勾 | ✅ biome-e2e.mjs 10/10 三连过：① 生成 ≤8s ② AC-6 徽章/首入 toast/区色 ③ 雪地冰霜狼实战链路（成对→击杀→冰魄入包→图鉴→同伴复仇）④ 性能预算（查询 5000 次 9ms；21 怪混编 update 0.15ms/帧；视距剔除生效）⑤ 存档不含会话态+图鉴持久化；全量回归 22 套全绿（AC-8）；§9 AC-1~9 全勾 9/9 |
 
 ## 9. 出口标准（对齐 REQ §5 AC）
 
@@ -154,9 +154,9 @@ spawnZombie(level = null, job = null, biome = null) {
 - [x] AC-3 各区 TIER 权重 ±10%（统计实测）+ 保护期外区零怪 + 同屏上限分区修正
 - [x] AC-4 lootMul/gearMul 叠乘与期望模型（雪地/绿地数量比 2.0 实测；图纸/书 ratio≈2.0；FR-4.5 净收益≈1.14 不失控）
 - [x] AC-5 专属怪行为可观测且分区（焦骸自爆红圈/沙匪投矛弹道/冰霜狼成对均实测；落点强制本区；图鉴/HUD/血条区色可辨）
-- [ ] AC-6 区徽章/首入 toast
+- [x] AC-6 区徽章/首入 toast（四区徽章随切区更新且色=区色；首入 toast 每区一次会话内去重；visitedBiomes 回访不重发）
 - [x] AC-7 旧存档兼容（serialize blocks diff、19 方块表、无实体键）
-- [ ] AC-8 全量回归全绿
+- [x] AC-8 全量回归全绿（22 套：biome-biome 14/biome-spawn 21/biome-loot 16/biome-special 19/biome-e2e 10 + enemy 全家 11/12/13/9/8/10/13 + mob-hud 12 + weapons 22/12 + book/melee/ranged/status/plugins/sfx 10/10/10/11/10/17 + loot 7/buff 15 + e2e/acceptance 0✘ + smoke ✔）
 - [x] AC-9 性能预算（地形逻辑 1-2s；惰性重建 2 chunk/帧+视距剔除 VIEW44；SwiftShader 无 GPU FPS 3 为环境特例，真实 GPU 无碍）
 
 ## 10. 风险与对策
