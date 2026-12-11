@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BLOCK, BLOCKS, ITEMS, GAMEPLAY, PLAN_GROUPS, BOOKS, W_TIER, weaponInfo } from './config.js';
 import { randRange, clamp } from './utils.js';
+import { CROPS, SEED_TO_CROP } from './config.js';
 import { MAT } from './sfx.js';
 import { spawnParticle } from './entities.js';
 
@@ -181,6 +182,11 @@ export class Combat {
     const look = p.lookDir();
     const hit = g.world.raycast(eye, look, GAMEPLAY.REACH);
     if (!hit) { this.mining = null; g.ui.updateMineProgress(null); return; }
+
+    // F2 耕种：准星对准有作物的耕地 → 采摘/铲除（瞬间，优先于挖方块）
+    if (hit.id === BLOCK.FARMLAND && g.farming?.cropMap?.size) {
+      if (g.farming.tryHarvest(hit.x, hit.z)) { this.mining = null; g.ui.updateMineProgress(null); return; }
+    }
 
     const meta = BLOCKS[hit.id];
     if (!meta || meta.hardness === undefined || meta.hardness === Infinity) {
@@ -367,6 +373,20 @@ export class Combat {
       g.ui.toast(`开垦出一块耕地（锄头耐久 ${slot.dur}/${item.dur}）`, '#8a5a33');
       p.addXp(2);
       return;
+    }
+
+    // F2 耕种：种子对耕地种植（cropMap 建项 stage0，消耗种子）
+    if (item.kind === 'material' && SEED_TO_CROP[itemId]) {
+      const eye = p.eyePos, look = p.lookDir();
+      const hit = g.world.raycast(eye, look, GAMEPLAY.REACH, true);
+      if (hit && hit.id === BLOCK.FARMLAND) {
+        if (!g.farming.farmAt(hit.x, hit.z)) g.farming.till(hit.x, hit.z);   // 旧档耕地无数据兜底
+        if (!g.farming.plant(hit.x, hit.y, hit.z, SEED_TO_CROP[itemId])) { g.ui.toast('这块耕地已经种着作物了', '#c8c8c8'); return; }
+        g.inventory.consumeSelected(1);
+        g.sfx?.place();
+        g.ui.toast(`种下了${CROPS[SEED_TO_CROP[itemId]].name}（保持湿润才会生长）`, '#9dff6c');
+        return;
+      }
     }
 
     // F1 耕种：杯/瓶装水对耕地浇水（+30 湿润度，消耗水，返空杯/瓶）

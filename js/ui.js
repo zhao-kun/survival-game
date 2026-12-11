@@ -1,7 +1,7 @@
 // ============================================================
 // ui.js —— HUD / 背包 / 合成 / 技能树 / 提示 / 死亡界面
 // ============================================================
-import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt, SPECIAL_CFG, GAMEPLAY } from './config.js';
+import { ITEMS, EFFECTS, SKILL_TREE, pluginFits, hostTargetName, ZOMBIE_CFG, BOOKS, W_TIER, W_CLASSES, BLOCK, ENEMY_CFG, TIER_COLOR, TIER_PREFIX, BIOME_CFG, biomeAt, SPECIAL_CFG, GAMEPLAY, CROPS } from './config.js';
 import { EQUIP_SLOTS } from './player.js';
 import { STATION_RECIPES, FUEL } from './stations.js';
 
@@ -541,7 +541,14 @@ export class UI {
       const f = hit && hit.id === BLOCK.FARMLAND ? g.farming?.farmAt(hit.x, hit.z) : null;
       if (f) {
         const m = Math.round(f.moisture), fe = Math.round(f.fertility);
-        this.el.farmTip.textContent = `🌱 耕地 · 💧${m}${m < 20 ? '（干旱！生长暂停）' : ''} · ★${fe}${fe < 25 ? '（肥力不足，生长减速）' : ''}`;
+        const c = g.farming?.cropMap?.get(g.farming.key(hit.x, hit.z));
+        let cropTxt = '';
+        if (c) {
+          const cr = CROPS[c.id];
+          cropTxt = c.stage >= 3 ? ` · 🌾${cr.name}（可采摘！）`
+            : ` · 🌱${cr.name}（生长 ${Math.round((c.stage + c.t) / 4 * 100)}%）`;
+        }
+        this.el.farmTip.textContent = `🌱 耕地 · 💧${m}${m < 20 ? '（干旱！生长暂停）' : ''} · ★${fe}${fe < 25 ? '（肥力不足，生长减速）' : ''}${cropTxt}`;
         this.el.farmTip.style.display = 'block';
       } else this.el.farmTip.style.display = 'none';
     }

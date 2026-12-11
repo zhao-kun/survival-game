@@ -18,11 +18,22 @@ export const WORLD = {
 export const BIOME_CFG = {
   //   tierP B2 生成轮盘；maxAdd B2 同屏上限；lootMul B3 掉落数量乘数；gearMul B3 图纸/书/装备概率乘数；material B3 专属材料
   //   barColor B4：专属怪 3D 血条色（数字色值，与 css 同源）
-  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, lootMul: 1.0, gearMul: 1.0, material: null,          barColor: 0x7cc454, tip: '和平的家园，适合立足发展' },
-  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, lootMul: 1.4, gearMul: 1.3, material: 'ember_shard', barColor: 0xd96a3a, tip: '疯狂怪物横行，余烬可当燃料' },
-  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, lootMul: 1.7, gearMul: 1.6, material: 'sand_crystal', barColor: 0xd9b96a, tip: '辐射怪物出没，同屏上限 +1' },
-  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, lootMul: 2.0, gearMul: 2.0, material: 'frost_core',  barColor: 0x8fc8ec, tip: '辐射横行极危险，同屏上限 +2' },
+  grass:  { name: '绿地',   icon: '🌿', css: '#7cc454', surface: 'grass',  treeMul: 1.0,  emberChance: 0,    tint: 0x7cc454, tierP: [0.85, 0.15, 0], maxAdd: 0, lootMul: 1.0, gearMul: 1.0, material: null,          barColor: 0x7cc454, growMul: 1.0,  tip: '和平的家园，适合立足发展' },
+  ember:  { name: '火烧地', icon: '🔥', css: '#8a4a32', surface: 'ash',    treeMul: 0,    emberChance: 0.08, tint: 0x8a4a32, tierP: [0, 0.75, 0.25], maxAdd: 0, lootMul: 1.4, gearMul: 1.3, material: 'ember_shard', barColor: 0xd96a3a, growMul: 1.0,  tip: '疯狂怪物横行，余烬可当燃料' },
+  desert: { name: '沙漠',   icon: '🏜', css: '#e8d29a', surface: 'sand',   treeMul: 0,    emberChance: 0,    tint: 0xe8d29a, tierP: [0, 0.55, 0.45], maxAdd: 1, lootMul: 1.7, gearMul: 1.6, material: 'sand_crystal', barColor: 0xd9b96a, growMul: 1.75, tip: '辐射怪物出没，同屏上限 +1' },
+  snow:   { name: '雪地',   icon: '❄',  css: '#e6f0fa', surface: 'snow',   treeMul: 0.3,  emberChance: 0,    tint: 0xe6f0fa, tierP: [0, 0.25, 0.75], maxAdd: 2, lootMul: 2.0, gearMul: 2.0, material: 'frost_core',  barColor: 0x8fc8ec, growMul: 1.5,  tip: '辐射横行极危险，同屏上限 +2' },
 };
+
+// ---------- F2 耕种：作物表（stageDur 四阶段秒数；yield 采摘产品数）----------
+export const CROPS = {
+  wheat:  { name: '小麦',   seed: 'wheat_seed',  product: 'wheat',  yield: 2, stageDur: [75, 75, 75, 75], color: 0xd8c04a },
+  carrot: { name: '胡萝卜', seed: 'carrot_seed', product: 'carrot', yield: 2, stageDur: [60, 60, 60, 60], color: 0xe8862c },
+  berry:  { name: '浆果',   seed: 'berry_seed',  product: 'berry',  yield: 3, stageDur: [45, 45, 45, 45], color: 0xc4486e },
+};
+// 种子物品 → 作物 id（种植交互反查）
+export const SEED_TO_CROP = Object.fromEntries(Object.entries(CROPS).map(([id, c]) => [c.seed, id]));
+// 采摘种子返还：每株独立 roll 0.01+harvestLv×0.33；另有 15% 自然掉落独立叠加（满级期望 1.15 种/株）
+export const SEED_RETURN_NATURAL = 0.15;
 
 // B2：区内 TIER 抽取（权重轮盘）——纯函数（day 入参，测试可复现）
 // 绿地：保护期 3 天内纯 t1，之后按表 0.85/0.15/0（比旧全图 0.45 收紧——t2/t3 主场在外区）；
@@ -347,6 +358,15 @@ for (const t0 of TOOLS) {
     };
   }
 }
+// ---------- F2 耕种：种子与产品（耐久生成后追加）----------
+ITEMS.wheat_seed  = { name: '小麦种子',   icon: '种', color: 0xd8c04a, css: '#d8c04a', kind: 'material', stack: 32, desc: '对耕地右键种植（小麦）' };
+ITEMS.carrot_seed = { name: '胡萝卜种子', icon: '种', color: 0xe8862c, css: '#e8862c', kind: 'material', stack: 32, desc: '对耕地右键种植（胡萝卜）' };
+ITEMS.berry_seed  = { name: '浆果种子',   icon: '种', color: 0xc4486e, css: '#c4486e', kind: 'material', stack: 32, desc: '对耕地右键种植（浆果）' };
+ITEMS.wheat  = { name: '小麦',   icon: '麦', color: 0xd8c04a, css: '#d8c04a', kind: 'material', stack: 32, desc: '篝火烤成面包' };
+ITEMS.carrot = { name: '胡萝卜', icon: '萝', color: 0xe8862c, css: '#e8862c', kind: 'food', stack: 32, food: { hunger: 8, thirst: 2 }, desc: '生吃充饥' };
+ITEMS.berry  = { name: '浆果',   icon: '莓', color: 0xc4486e, css: '#c4486e', kind: 'food', stack: 32, food: { hunger: 4, thirst: 3 }, desc: '酸甜可口' };
+ITEMS.bread  = { name: '面包',   icon: '包', color: 0xc89a5a, css: '#c89a5a', kind: 'food', stack: 16, food: { hunger: 30, health: 2 }, desc: '烤得喷香的主食' };
+
 
 // ---------- 远程武器 ----------
 ITEMS.bow      = { name: '弓',   icon: '🏹', color: 0x8a6236, kind: 'ranged', stack: 1, ammo: 'arrow', damage: 15, rate: 1.1 };
@@ -448,6 +468,7 @@ export const SKILL_TREE = [
     { id: 'ranged', name: '神射', max: 3, desc: '远程伤害 +15%/级' },
     { id: 'sense',  name: '直觉', max: 3, desc: '危险感知范围 +4米/级' },
     { id: 'scav',   name: '拾荒', max: 3, desc: '僵尸掉落几率 +12%/级' },
+    { id: 'harvest', name: '丰收', max: 3, desc: '采摘种子返还 +33%/级（1%/34%/67%/100%）' },
   ]},
 ];
 

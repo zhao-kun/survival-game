@@ -36,6 +36,7 @@ export const STATION_RECIPES = [
   { id: 'cook_meat',   station: 'campfire', in: 'raw_meat',     out: 'cooked_meat', time: 8 },
   { id: 'boil_bottle', station: 'campfire', in: 'bottle_dirty', out: 'bottle_clean', time: 6 },
   { id: 'boil_cup',    station: 'campfire', in: 'cup_dirty',    out: 'cup_clean',   time: 6 },
+  { id: 'bake_bread',  station: 'campfire', in: { wheat: 2 },   out: 'bread',       time: 60, n: 1 },   // F2 耕种：小麦×2 烤面包（60s，耗时体现主食价值）
   { id: 'brew_glue',   station: 'campfire', in: { cup_clean: 1, bone: 2 }, out: 'glue', time: 12, returns: 'glass_cup' },   // 烧开的水+骨头熬胶
   { id: 'cook_soup',   station: 'campfire', in: { raw_meat: 1, berry: 2 }, out: 'hot_soup', time: 10 },   // 肉+浆果炖汤：治脑震荡
   { id: 'bone_soup',   station: 'campfire', in: { bone: 2, cup_clean: 1 }, out: 'bone_soup', time: 8, returns: 'glass_cup' },   // 骨头熬汤：受伤减免
